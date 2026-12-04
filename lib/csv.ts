@@ -8,7 +8,9 @@ export const cellText = (value: unknown): string => {
     const mm = String(value.getUTCMonth() + 1).padStart(2, '0');
     return `${dd}/${mm}/${value.getUTCFullYear()}`;
   }
-  if (typeof value === 'number') return Number.isInteger(value) ? value.toFixed(0) : String(value);
+  // Brazilian decimal comma: the backend reads "2.125" as two thousand one hundred twenty-five, so a numeric
+  // cell holding 2.125 (kg, R$) has to travel as "2,125" or it arrives a thousand times bigger.
+  if (typeof value === 'number') return Number.isInteger(value) ? value.toFixed(0) : String(value).replace('.', ',');
   return String(value).trim();
 };
 
