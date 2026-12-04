@@ -44,7 +44,7 @@ Docker image has to be rebuilt to change it. The `VITE_FOODIHUB_API_URL` in `doc
   `categories`, `products`, `customers`, `users`, `stores`) are just a `ResourceConfig` (columns + fields + endpoint).
   Extend it through `rowActions`, `headerActions`, `remote` select options, `lookups`, `noCreate`/`noDelete`.
 - Hand-written screens: `pdv` (point of sale), `sales`, `purchases`, `reports`, `dashboard`, `integrations`,
-  `aiqfome-products`, and the `Aiqfome*Dialog`, `IntegrationWebhooksDialog`, `ProductSizesDialog` components.
+  and the `IntegrationWebhooksDialog`, `ProductSizesDialog` components.
 - Spreadsheet import: `lib/spreadsheet.ts` (xlsx) and `lib/csv.ts` parse files in the browser. `components/ImportDialog.tsx`
   maps columns to fields and calls the API with `dry_run: true` first, then for real.
 
