@@ -46,10 +46,21 @@ export async function listPage<T>(endpoint: string, page = 1, limit = 10): Promi
   };
 }
 
+// API messages (English) that reach the user, in Portuguese
+const API_MESSAGES: Record<string, string> = {
+  'Integration has imported orders; deactivate it instead of deleting':
+    'Esta integração já tem pedidos importados. Desative-a em vez de excluir.',
+  'Active aiqfome integration not found': 'Não há uma integração aiqfome ativa nesta loja.',
+  'An order of this file was saved at the same time by another request; import again':
+    'Um pedido do arquivo foi salvo ao mesmo tempo por outra ação. Importe de novo.',
+  'Orders imported from aiqfome are updated by importing the file again':
+    'Pedidos do aiqfome só mudam importando o arquivo de novo.',
+};
+
 /** Human readable message from an API/network error. */
 export function errorMessage(err: unknown, fallback = 'Algo deu errado. Tente novamente.'): string {
   const e = err as AxiosError<{ error?: string; message?: string }>;
-  if (e?.response?.data?.error) return e.response.data.error;
+  if (e?.response?.data?.error) return API_MESSAGES[e.response.data.error] ?? e.response.data.error;
   if (e?.response?.data?.message) return e.response.data.message;
   if (e?.code === 'ECONNABORTED') return 'O servidor demorou para responder.';
   if (e?.request && !e.response) return 'Não foi possível conectar ao servidor.';

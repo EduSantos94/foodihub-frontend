@@ -34,7 +34,7 @@ export interface ImportProblem {
   warnings: string[];
 }
 
-interface ImportResult {
+export interface ImportResult {
   dry_run: boolean;
   total: number;
   created: number;
@@ -43,6 +43,12 @@ interface ImportResult {
   with_warnings: number;
   problems: ImportProblem[];
   problems_truncated: boolean;
+  batch_id?: string;
+  /** Imports that also update what was imported before (aiqfome orders) */
+  updated?: number;
+  unchanged?: number;
+  /** Totals of the file, when the endpoint reports them */
+  summary?: Record<string, unknown>;
 }
 
 export interface ImportConfig {
@@ -60,6 +66,17 @@ export interface ImportConfig {
   describe: (problem: ImportProblem) => string;
   /** Sheet columns / file hint shown on the first step */
   hint?: string;
+  /** Texts that differ per import (defaults are the customer import's) */
+  labels?: {
+    /** Tile of rows not imported because they already exist */
+    duplicates?: string;
+    /** Success message after the real import */
+    done?: (result: ImportResult) => string;
+  };
+  /** Extra block under the counters (e.g. the money totals of an orders file) */
+  renderSummary?: (result: ImportResult) => React.ReactNode;
+  /** Duplicate reasons not worth listing row by row (e.g. "unchanged" on a re-import): they stay in the counters */
+  hiddenReasons?: string[];
 }
 
 interface Props {
@@ -220,13 +237,25 @@ export function ImportDialog({ config, visible, onClose, onImported }: Props) {
       return (
         <>
           <Button label="Voltar ao mapeamento" variant="secondary" onPress={() => setStep('map')} disabled={busy} />
-          <Button label={`Importar ${result?.created ?? 0} ${config.plural}`} onPress={run} loading={busy} disabled={!result || result.created === 0} />
+          <Button
+            label={
+              result?.updated !== undefined
+                ? `Importar ${result.created} novo(s) e atualizar ${result.updated}`
+                : `Importar ${result?.created ?? 0} ${config.plural}`
+            }
+            onPress={run}
+            loading={busy}
+            // a file that only updates what was imported before is still worth sending
+            disabled={!result || result.created + (result.updated ?? 0) === 0}
+          />
         </>
       );
     return <Button label="Fechar" onPress={onClose} />;
   })();
 
-  const problems = result?.problems ?? [];
+  const allProblems = result?.problems ?? [];
+  const problems = allProblems.filter((p) => !(p.status === 'duplicate' && p.reason && config.hiddenReasons?.includes(p.reason)));
+  const nothingToImport = step === 'review' && !!result && result.created + (result.updated ?? 0) === 0;
 
   return (
     <Dialog visible={visible} title={config.title} onClose={busy ? () => undefined : onClose} width={760} footer={footer}>
@@ -277,17 +306,28 @@ export function ImportDialog({ config, visible, onClose, onImported }: Props) {
           {busy ? <ActivityIndicator color={colors.primary} /> : null}
           {step === 'done' ? (
             <View style={styles.gap}>
-              <Banner tone="success" message={`${result?.created ?? 0} ${config.plural} importado(s) com sucesso.`} />
+              <Banner
+                tone="success"
+                message={result && config.labels?.done ? config.labels.done(result) : `${result?.created ?? 0} ${config.plural} importado(s) com sucesso.`}
+              />
+            </View>
+          ) : nothingToImport ? (
+            <View style={styles.gap}>
+              <Banner tone="info" message={`Nada a importar: o arquivo não tem ${config.plural} novos nem alterados.`} />
             </View>
           ) : (
             <Text style={styles.text}>Confira o resultado antes de importar. Nada foi salvo ainda.</Text>
           )}
           <View style={styles.stats}>
             <Stat label={step === 'done' ? 'Importados' : 'Serão importados'} value={result?.created ?? 0} tone="success" />
-            <Stat label="Já cadastrados / repetidos" value={result?.duplicates ?? 0} tone="muted" />
+            {result?.updated !== undefined ? (
+              <Stat label={step === 'done' ? 'Atualizados' : 'Serão atualizados'} value={result.updated} tone="success" />
+            ) : null}
+            <Stat label={config.labels?.duplicates ?? 'Já cadastrados / repetidos'} value={result?.duplicates ?? 0} tone="muted" />
             <Stat label="Com erro" value={result?.errors ?? 0} tone="danger" />
             <Stat label="Com aviso" value={result?.with_warnings ?? 0} tone="warning" />
           </View>
+          {result && config.renderSummary ? <View style={{ marginTop: space.lg }}>{config.renderSummary(result)}</View> : null}
 
           {problems.length > 0 ? (
             <View style={{ marginTop: space.lg }}>

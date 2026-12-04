@@ -57,7 +57,7 @@ export interface Customer {
 }
 
 export type SaleStatus = 'pending' | 'preparing' | 'ready' | 'delivered' | 'cancelled';
-export type PaymentMethod = 'cash' | 'credit_card' | 'debit_card' | 'pix' | 'bank_transfer';
+export type PaymentMethod = 'cash' | 'credit_card' | 'debit_card' | 'pix' | 'bank_transfer' | 'other';
 export type PaymentStatus = 'pending' | 'paid' | 'cancelled';
 export type DeliveryType = 'takeout' | 'delivery' | 'dine_in';
 
@@ -87,10 +87,41 @@ export interface Sale {
   payment_status: PaymentStatus;
   notes?: string;
   items?: SaleItem[];
+  /** Delivery fee charged to the customer, part of total_amount */
+  delivery_fee?: number;
+  /** Set when the sale came from a marketplace (aiqfome orders file) */
+  integration?: SaleIntegration;
+}
+
+export type SaleOrigin = 'ifood' | 'aiqfome' | 'manual' | 'app' | 'web';
+
+/** Where a sale came from and the marketplace money (null for sales typed in FoodiHub). */
+export interface SaleIntegration {
+  origin: SaleOrigin;
+  external_id?: string;
+  external_order_number?: string;
+  origin_data?: { customer_name?: string | null; payment_label?: string | null; status_raw?: string; [key: string]: unknown };
+  sync_status: string;
+  customer_paid: number | null;
+  service_fee: number | null;
+  platform_discount: number | null;
+  platform_fee_rate: number | null;
+  platform_fee: number | null;
+  net_amount: number | null;
+  paid_online: boolean | null;
 }
 
 export const DELIVERY_LABEL: Record<DeliveryType, string> = { takeout: 'Retirada', delivery: 'Entrega', dine_in: 'No local' };
 export const PAYMENT_LABEL: Record<PaymentMethod, string> = {
+  cash: 'Dinheiro',
+  credit_card: 'Cartão de crédito',
+  debit_card: 'Cartão de débito',
+  pix: 'Pix',
+  bank_transfer: 'Transferência',
+  other: 'Outro',
+};
+/** What the point of sale offers: "Outro" exists only for orders that come from a marketplace file */
+export const PDV_PAYMENT_LABEL: Record<Exclude<PaymentMethod, 'other'>, string> = {
   cash: 'Dinheiro',
   credit_card: 'Cartão de crédito',
   debit_card: 'Cartão de débito',

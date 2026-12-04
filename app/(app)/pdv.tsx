@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDi
 import { api, errorMessage, listPage } from '@/lib/api';
 import { formatBRL, fullName, parseDecimal } from '@/lib/format';
 import { colors, DESKTOP_BREAKPOINT, font, radius, space } from '@/lib/theme';
-import { Customer, DELIVERY_LABEL, DeliveryType, PAYMENT_LABEL, PaymentMethod, Product, ProductSize } from '@/lib/types';
+import { Customer, DELIVERY_LABEL, DeliveryType, PDV_PAYMENT_LABEL, PaymentMethod, Product, ProductSize } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Feedback';
 import { SelectField, SwitchField, TextField } from '@/components/ui/Inputs';
@@ -234,7 +234,7 @@ export default function PdvScreen() {
       />
       <SelectField label="Tipo" value={deliveryType} onChange={(v) => setDeliveryType(v as DeliveryType)} options={toOptions(DELIVERY_LABEL)} />
       {deliveryType === 'delivery' ? <TextField label="Endereço de entrega" required value={address} onChangeText={setAddress} /> : null}
-      <SelectField label="Pagamento" value={payment} onChange={(v) => setPayment(v as PaymentMethod)} options={toOptions(PAYMENT_LABEL)} />
+      <SelectField label="Pagamento" value={payment} onChange={(v) => setPayment(v as PaymentMethod)} options={toOptions(PDV_PAYMENT_LABEL)} />
       <TextField
         label="Desconto (R$)"
         value={discountText}

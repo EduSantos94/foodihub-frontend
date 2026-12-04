@@ -6,7 +6,11 @@ export const cellText = (value: unknown): string => {
   if (value instanceof Date) {
     const dd = String(value.getUTCDate()).padStart(2, '0');
     const mm = String(value.getUTCMonth() + 1).padStart(2, '0');
-    return `${dd}/${mm}/${value.getUTCFullYear()}`;
+    const date = `${dd}/${mm}/${value.getUTCFullYear()}`;
+    // Keep the time when the cell has one (an orders report saved as .xlsx), so it is not lost on the way
+    const hh = value.getUTCHours();
+    const mi = value.getUTCMinutes();
+    return hh === 0 && mi === 0 ? date : `${date} ${String(hh).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
   }
   // Brazilian decimal comma: the backend reads "2.125" as two thousand one hundred twenty-five, so a numeric
   // cell holding 2.125 (kg, R$) has to travel as "2,125" or it arrives a thousand times bigger.
