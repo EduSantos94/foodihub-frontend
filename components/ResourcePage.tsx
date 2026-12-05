@@ -10,6 +10,8 @@ import { Banner } from './ui/Feedback';
 import { SelectField, SwitchField, TextField, Option } from './ui/Inputs';
 import { ConfirmDialog, Dialog } from './ui/Modal';
 
+export type Values = Record<string, string | boolean>;
+
 export interface FieldDef {
   key: string;
   label: string;
@@ -35,6 +37,10 @@ export interface FieldDef {
   /** Only shown when creating */
   createOnly?: boolean;
   defaultValue?: string | boolean;
+  /** Shows the field only when this returns true for the current form values (e.g. depends on the chosen type) */
+  showIf?: (values: Values) => boolean;
+  /** Reads the field's initial value from the record when the key is not a top-level property (e.g. inside a JSON column) */
+  read?: (row: any) => unknown;
 }
 
 export interface ResourceConfig<T extends { id: string }> {
@@ -56,6 +62,8 @@ export interface ResourceConfig<T extends { id: string }> {
   noDelete?: boolean;
   /** Extra validation for "password" fields */
   minPasswordLength?: number;
+  /** Last change to the body before it is sent (e.g. fill a hidden field, move values into a JSON column) */
+  toPayload?: (payload: Record<string, unknown>, ctx: { values: Values; row: T | null }) => Record<string, unknown>;
 }
 
 export interface RowActionContext {
@@ -63,8 +71,6 @@ export interface RowActionContext {
   notify: (message: string) => void;
   fail: (message: string) => void;
 }
-
-type Values = Record<string, string | boolean>;
 
 interface Props<T extends { id: string }> {
   config: ResourceConfig<T>;
@@ -142,14 +148,14 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
 
   const isNew = editing === 'new';
   const visibleFields = useMemo(
-    () => config.fields.filter((f) => (isNew ? !f.editOnly : !f.createOnly)),
-    [config.fields, isNew]
+    () => config.fields.filter((f) => (isNew ? !f.editOnly : !f.createOnly) && (!f.showIf || f.showIf(values))),
+    [config.fields, isNew, values]
   );
 
   const openForm = async (row: T | 'new') => {
     const initial: Values = {};
     for (const f of config.fields) {
-      const raw = row === 'new' ? undefined : (row as any)[f.key];
+      const raw = row === 'new' ? undefined : f.read ? f.read(row) : (row as any)[f.key];
       if (f.type === 'switch') initial[f.key] = row === 'new' ? Boolean(f.defaultValue ?? true) : Boolean(raw);
       else if (f.type === 'decimal' || f.type === 'integer') initial[f.key] = raw === undefined || raw === null ? String(f.defaultValue ?? '') : toInputNumber(raw);
       else initial[f.key] = raw === undefined || raw === null ? String(f.defaultValue ?? '') : String(raw);
@@ -238,7 +244,7 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
       }
       payload[f.key] = f.type === 'decimal' || f.type === 'integer' ? parseDecimal(text) : f.mask ? unmask(f.mask, text) : text;
     }
-    return payload;
+    return config.toPayload ? config.toPayload(payload, { values, row: isNew ? null : (editing as T) }) : payload;
   };
 
   const save = async () => {

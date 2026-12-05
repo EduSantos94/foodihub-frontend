@@ -218,6 +218,8 @@ export interface Integration {
   last_sync?: string;
   last_error?: string;
   active: boolean;
+  /** Free settings per type. aiqfome: { sync_stock } */
+  config?: Record<string, unknown> | null;
 }
 
 export interface Webhook {
