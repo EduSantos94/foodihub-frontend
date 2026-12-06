@@ -1,14 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, listPage } from '@/lib/api';
 import { formatBRL } from '@/lib/format';
 import { ReportOverview } from '@/lib/types';
-import { colors, font, radius, space } from '@/lib/theme';
+import { CardGrid, StatCard } from '@/components/ui/Card';
 import { Page } from '@/components/ui/Page';
 
-interface Card {
+interface Shortcut {
   key: string;
   title: string;
   hint: string;
@@ -17,7 +16,7 @@ interface Card {
   platformOnly?: boolean;
 }
 
-const CARDS: Card[] = [
+const CARDS: Shortcut[] = [
   { key: 'products', title: 'Produtos', hint: 'Itens do cardápio', endpoint: '/api/products', href: '/products' },
   { key: 'categories', title: 'Categorias', hint: 'Agrupam os produtos', endpoint: '/api/categories', href: '/categories', platformOnly: true },
   { key: 'supplies', title: 'Insumos', hint: 'Ingredientes e materiais', endpoint: '/api/supplies', href: '/supplies' },
@@ -66,60 +65,35 @@ export default function DashboardScreen() {
 
   return (
     <Page title={`Olá${user?.first_name ? `, ${user.first_name}` : ''}`} subtitle="Comece pelos cadastros: eles alimentam vendas e estoque.">
-
       {report ? (
-        <View style={[styles.grid, { marginBottom: space.lg }]}>
-          <Pressable onPress={() => router.push('/reports' as any)} accessibilityRole="link" style={({ hovered }: any) => [styles.card, hovered && styles.cardHover]}>
-            <Text style={styles.cardTitle}>Faturamento (30 dias)</Text>
-            <Text style={styles.cardValue}>{formatBRL(report.summary.total_revenue)}</Text>
-            <Text style={styles.cardHint}>{report.summary.total_sales} venda(s) · ticket médio {formatBRL(report.summary.avg_ticket)}</Text>
-          </Pressable>
-          <Pressable onPress={() => router.push('/reports' as any)} accessibilityRole="link" style={({ hovered }: any) => [styles.card, hovered && styles.cardHover]}>
-            <Text style={styles.cardTitle}>Estoque baixo</Text>
-            <Text style={styles.cardValue}>
-              {report.low_stock_products.filter((p) => p.amount <= 0).length + report.low_stock_supplies.filter((s) => s.amount <= 0).length}
-            </Text>
-            <Text style={styles.cardHint}>zerados entre os mais baixos</Text>
-          </Pressable>
-        </View>
+        <CardGrid>
+          <StatCard
+            label="Faturamento (30 dias)"
+            value={formatBRL(report.summary.total_revenue)}
+            hint={`${report.summary.total_sales} venda(s) · ticket médio ${formatBRL(report.summary.avg_ticket)}`}
+            onPress={() => router.push('/reports' as any)}
+          />
+          <StatCard
+            label="Estoque baixo"
+            value={report.low_stock_products.filter((p) => p.amount <= 0).length + report.low_stock_supplies.filter((s) => s.amount <= 0).length}
+            hint="zerados entre os mais baixos"
+            onPress={() => router.push('/reports' as any)}
+          />
+        </CardGrid>
       ) : null}
 
-      <View style={styles.grid}>
+      <CardGrid>
         {cards.map((c) => (
-          <Pressable
+          <StatCard
             key={c.key}
+            label={c.title}
+            value={totals[c.key] ?? '—'}
+            hint={c.hint}
+            loading={loading && totals[c.key] === undefined}
             onPress={() => router.push(c.href as any)}
-            accessibilityRole="link"
-            style={({ hovered }: any) => [styles.card, hovered && styles.cardHover]}
-          >
-            <Text style={styles.cardTitle}>{c.title}</Text>
-            {loading && totals[c.key] === undefined ? (
-              <ActivityIndicator color={colors.primary} style={{ alignSelf: 'flex-start', marginVertical: 6 }} />
-            ) : (
-              <Text style={styles.cardValue}>{totals[c.key] ?? '—'}</Text>
-            )}
-            <Text style={styles.cardHint}>{c.hint}</Text>
-          </Pressable>
+          />
         ))}
-      </View>
+      </CardGrid>
     </Page>
   );
 }
-
-const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
-  card: {
-    flexGrow: 1,
-    flexBasis: 220,
-    minWidth: 200,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: space.lg,
-  },
-  cardHover: { borderColor: colors.primary },
-  cardTitle: { fontSize: font.md, fontWeight: '600', color: colors.muted },
-  cardValue: { fontSize: 32, fontWeight: '800', color: colors.ink, marginVertical: 2 },
-  cardHint: { fontSize: font.sm, color: colors.faint },
-});

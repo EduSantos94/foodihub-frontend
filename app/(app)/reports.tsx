@@ -3,10 +3,11 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, errorMessage } from '@/lib/api';
 import { formatBRL, formatDate, formatNumber } from '@/lib/format';
-import { colors, font, radius, space } from '@/lib/theme';
+import { colors, font, space } from '@/lib/theme';
 import { INTEGRATION_STATUS_LABEL, INTEGRATION_TYPE_LABEL, ReportOverview, STATUS_LABEL, WEBHOOK_EVENT_LABEL } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { Badge, Banner, EmptyState } from '@/components/ui/Feedback';
+import { Card, CardGrid, StatCard } from '@/components/ui/Card';
 import { Page } from '@/components/ui/Page';
 
 const DAYS = 14;
@@ -23,21 +24,6 @@ function lastDays(daily: ReportOverview['daily']) {
   }
   return out;
 }
-
-const Kpi = ({ label, value, hint }: { label: string; value: string; hint?: string }) => (
-  <View style={styles.kpi}>
-    <Text style={styles.kpiLabel}>{label}</Text>
-    <Text style={styles.kpiValue}>{value}</Text>
-    {hint ? <Text style={styles.hint}>{hint}</Text> : null}
-  </View>
-);
-
-const Card = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <View style={styles.card}>
-    <Text style={styles.cardTitle}>{title}</Text>
-    {children}
-  </View>
-);
 
 const Row = ({ left, sub, right, tone }: { left: string; sub?: string; right: string; tone?: 'danger' }) => (
   <View style={styles.row}>
@@ -91,12 +77,12 @@ export default function ReportsScreen() {
 
       {data ? (
         <>
-          <View style={styles.kpis}>
-            <Kpi label="Faturamento" value={formatBRL(data.summary.total_revenue)} />
-            <Kpi label="Vendas" value={formatNumber(data.summary.total_sales)} />
-            <Kpi label="Ticket médio" value={formatBRL(data.summary.avg_ticket)} />
-            <Kpi label="Canceladas" value={formatNumber(data.summary.cancelled_sales)} />
-          </View>
+          <CardGrid min={180}>
+            <StatCard label="Faturamento" value={formatBRL(data.summary.total_revenue)} />
+            <StatCard label="Vendas" value={formatNumber(data.summary.total_sales)} />
+            <StatCard label="Ticket médio" value={formatBRL(data.summary.avg_ticket)} />
+            <StatCard label="Canceladas" value={formatNumber(data.summary.cancelled_sales)} />
+          </CardGrid>
 
           <Card title={`Faturamento por dia (últimos ${DAYS} dias)`}>
             <View style={styles.bars}>
@@ -112,7 +98,7 @@ export default function ReportsScreen() {
             <Text style={styles.hint}>Pico: {formatBRL(peak)} em um dia.</Text>
           </Card>
 
-          <View style={styles.cols}>
+          <CardGrid min={360}>
             <Card title="Vendas por status">
               {data.sales_by_status.length === 0 ? <Text style={styles.hint}>Sem vendas no período.</Text> : null}
               {data.sales_by_status.map((s) => (
@@ -126,9 +112,9 @@ export default function ReportsScreen() {
                 <Row key={p.product_id} left={p.name} sub={`${formatNumber(p.total_quantity)} un. em ${p.num_sales} venda(s)`} right={formatBRL(p.total_revenue)} />
               ))}
             </Card>
-          </View>
+          </CardGrid>
 
-          <View style={styles.cols}>
+          <CardGrid min={360}>
             <Card title="Produtos com estoque mais baixo">
               {data.low_stock_products.length === 0 ? <Text style={styles.hint}>Nenhum produto ativo.</Text> : null}
               {data.low_stock_products.map((p) => (
@@ -148,10 +134,10 @@ export default function ReportsScreen() {
                 />
               ))}
             </Card>
-          </View>
+          </CardGrid>
 
           {data.integrations.length > 0 || data.webhook_errors.length > 0 ? (
-            <View style={styles.cols}>
+            <CardGrid min={360}>
               <Card title="Integrações">
                 {data.integrations.length === 0 ? <Text style={styles.hint}>Nenhuma integração.</Text> : null}
                 {data.integrations.map((i) => (
@@ -179,7 +165,7 @@ export default function ReportsScreen() {
                   />
                 ))}
               </Card>
-            </View>
+            </CardGrid>
           ) : null}
         </>
       ) : null}
@@ -189,14 +175,7 @@ export default function ReportsScreen() {
 
 const styles = StyleSheet.create({
   gap: { marginBottom: space.lg },
-  kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg, marginBottom: space.lg },
-  kpi: { flexGrow: 1, flexBasis: 180, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.lg },
-  kpiLabel: { fontSize: font.md, fontWeight: '600', color: colors.muted },
-  kpiValue: { fontSize: 28, fontWeight: '800', color: colors.ink, marginTop: 2 },
   hint: { fontSize: 12, color: colors.muted },
-  cols: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg, marginBottom: space.lg },
-  card: { flexGrow: 1, flexBasis: 360, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.lg, marginBottom: space.lg },
-  cardTitle: { fontSize: font.lg, fontWeight: '700', color: colors.ink, marginBottom: space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: colors.border },
   rowName: { fontSize: font.md, fontWeight: '600', color: colors.ink },
   rowValue: { fontSize: font.md, fontWeight: '700', color: colors.ink },

@@ -12,14 +12,15 @@ nova e opcional) em vez de copiar código ou estilo para a tela.
 | `useSearchList` | `lib/useInfiniteList.ts` | Busca (enviada como `?search=`), filtros extras e carregamento de 10 em 10 ao rolar. |
 | `SearchTable` | `components/ui/SearchTable.tsx` | A lista inteira: campo "Buscar", filtros, erro com "Tentar novamente", tabela, vazio e o rodapé "12 de 40". |
 | `ResourcePage` | `components/ResourcePage.tsx` | CRUD por configuração, já montado com `Page` + `SearchTable`. |
+| `Card` / `CardGrid` / `StatCard` | `components/ui/Card.tsx` | O bloco branco com título, cards lado a lado com a mesma altura, e um número com rótulo (início, relatórios, resumos). `narrow` para formulários, `CardGrid compact` em diálogos. |
 | `Messages` | `components/ui/Feedback.tsx` | Os avisos de sucesso, erro e informação acima do conteúdo. |
 | `SearchPicker` / `CustomerPicker` | `components/` | Escolher um registro buscando na API enquanto a pessoa digita. |
 | `LinkText` | `components/ui/ListFooter.tsx` | Nome que abre o cadastro de outro registro. |
 | `*_TONE`, `*_LABEL` | `lib/types.ts` | Texto e cor de cada status (`<Badge label={STATUS_LABEL[s]} tone={STATUS_TONE[s]} />`). |
 | `formatBRL`, `formatDate`, `formatDateTime`, `recordLabel` | `lib/format.ts` | Dinheiro, data, data e hora, e o nome de uma venda ou compra ("V-12" ou "#3fa2…"). |
 
-Cores, fontes e espaços vêm de `lib/theme.ts`. O `StyleSheet` de uma tela guarda só o que é dela (o card de um
-relatório, o carrinho do PDV); moldura, cabeçalho, busca e avisos já estão nas peças.
+Cores, fontes e espaços vêm de `lib/theme.ts`. O `StyleSheet` de uma tela guarda só o que é dela (as barras de um
+gráfico, o carrinho do PDV); moldura, cabeçalho, busca, cards e avisos já estão nas peças.
 
 ## Como montar
 
@@ -53,7 +54,8 @@ const source = useSearchList<Sale>('/api/sales', { filters: { status: status || 
   status, chame `source.list.refresh()`, que recarrega o que está na tela e mantém a rolagem.
 - `source.list.extra` traz os campos da resposta além de `data` e `pagination`, como o `summary` do histórico do cliente.
 
-**Tela sem lista** (perfil, loja, relatórios): só a `Page`, com `Messages` para os avisos.
+**Tela sem lista** (perfil, loja, relatórios): a `Page` com `Card`s, `CardGrid` para pôr cards lado a lado e `StatCard`
+para números; `Messages` para os avisos. Um formulário fica num `Card narrow`.
 
 **Lista dentro de um diálogo** (o histórico do cliente): `useInfiniteList` mais `ListFooter`. O diálogo rola por
 conta própria, então o botão "Carregar mais" é quem carrega.
@@ -80,5 +82,5 @@ Uma tela está pronta quando:
 4. Nomes com cadastro próprio são `LinkText` e abrem o detalhe.
 5. Escolher um registro de uma lista que cresce usa `SearchPicker`.
 6. Status usam os `*_LABEL` e `*_TONE` de `lib/types.ts`, e datas e valores usam `lib/format.ts`.
-7. O `StyleSheet` da tela não repete moldura, cabeçalho, busca ou avisos, e usa os tokens de `lib/theme.ts`.
+7. O `StyleSheet` da tela não repete moldura, cabeçalho, busca, cards ou avisos, e usa os tokens de `lib/theme.ts`.
 8. Loading, vazio e erro aparecem em português, e a tela funciona abaixo de 700px, onde a tabela vira cards.

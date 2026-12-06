@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, errorMessage } from '@/lib/api';
 import { formatCep, formatPhone, MASKS, unmask } from '@/lib/masks';
-import { colors, font, radius, space } from '@/lib/theme';
+import { colors, space } from '@/lib/theme';
 import { Store } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Feedback';
 import { TextField } from '@/components/ui/Inputs';
+import { Card } from '@/components/ui/Card';
 import { Page } from '@/components/ui/Page';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -65,7 +66,7 @@ export default function StoreScreen() {
       {loadError ? <Banner message={loadError} /> : null}
 
       {store ? (
-        <View style={styles.card}>
+        <Card narrow>
           {!canEdit ? <View style={styles.gap}><Banner tone="info" message="Somente o administrador da loja edita estes dados." /></View> : null}
           {msg ? <View style={styles.gap}><Banner tone={msg.tone} message={msg.text} /></View> : null}
           <TextField label="Nome" required value={form.name} onChangeText={set('name')} maxLength={255} />
@@ -76,13 +77,12 @@ export default function StoreScreen() {
           <TextField label="UF" mask="uf" value={form.state} onChangeText={set('state')} />
           <TextField label="CEP" mask="cep" value={form.zip_code} onChangeText={set('zip_code')} />
           {canEdit ? <Button label="Salvar" onPress={save} loading={saving} /> : null}
-        </View>
+        </Card>
       ) : null}
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { maxWidth: 560, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.lg },
   gap: { marginBottom: space.md },
 });

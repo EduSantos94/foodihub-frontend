@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Feedback';
 import { SelectField, SwitchField, TextField } from '@/components/ui/Inputs';
 import { Dialog } from '@/components/ui/Modal';
+import { Card } from '@/components/ui/Card';
 import { Page } from '@/components/ui/Page';
 
 interface CartLine {
@@ -213,8 +214,7 @@ export default function PdvScreen() {
   );
 
   const checkout = (
-    <View style={[styles.card, wide && styles.checkout]}>
-      <Text style={styles.cardTitle}>Pedido</Text>
+    <Card title="Pedido" style={wide && styles.checkout}>
       {lines.length === 0 ? (
         <Text style={styles.muted}>Toque em um produto para adicionar.</Text>
       ) : (
@@ -279,7 +279,7 @@ export default function PdvScreen() {
           <Button label="Limpar pedido" variant="ghost" onPress={reset} disabled={saving} />
         </View>
       ) : null}
-    </View>
+    </Card>
   );
 
   return (
@@ -353,8 +353,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   qtyBadgeText: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.lg },
-  cardTitle: { fontSize: font.lg, fontWeight: '700', color: colors.ink, marginBottom: space.md },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
   lineName: { fontSize: font.md, fontWeight: '600', color: colors.ink },
   lineSub: { fontSize: 12, color: colors.muted },

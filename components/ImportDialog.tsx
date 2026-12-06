@@ -4,8 +4,9 @@ import { api, errorMessage } from '@/lib/api';
 import { Table } from '@/lib/csv';
 import { autoMap, columnLetter } from '@/lib/importMapping';
 import { MAX_SPREADSHEET_ROWS, pickFile, readSpreadsheet } from '@/lib/spreadsheet';
-import { colors, font, radius, space } from '@/lib/theme';
+import { colors, font, space } from '@/lib/theme';
 import { Button } from './ui/Button';
+import { CardGrid, StatCard } from './ui/Card';
 import { Banner } from './ui/Feedback';
 import { SelectField, SwitchField } from './ui/Inputs';
 import { Dialog } from './ui/Modal';
@@ -318,16 +319,16 @@ export function ImportDialog({ config, visible, onClose, onImported }: Props) {
           ) : (
             <Text style={styles.text}>Confira o resultado antes de importar. Nada foi salvo ainda.</Text>
           )}
-          <View style={styles.stats}>
-            <Stat label={step === 'done' ? 'Importados' : 'Serão importados'} value={result?.created ?? 0} tone="success" />
+          <CardGrid min={140} compact>
+            <StatCard label={step === 'done' ? 'Importados' : 'Serão importados'} value={result?.created ?? 0} tone="success" />
             {result?.updated !== undefined ? (
-              <Stat label={step === 'done' ? 'Atualizados' : 'Serão atualizados'} value={result.updated} tone="success" />
+              <StatCard label={step === 'done' ? 'Atualizados' : 'Serão atualizados'} value={result.updated} tone="success" />
             ) : null}
-            <Stat label={config.labels?.duplicates ?? 'Já cadastrados / repetidos'} value={result?.duplicates ?? 0} tone="muted" />
-            <Stat label="Com erro" value={result?.errors ?? 0} tone="danger" />
-            <Stat label="Com aviso" value={result?.with_warnings ?? 0} tone="warning" />
-          </View>
-          {result && config.renderSummary ? <View style={{ marginTop: space.lg }}>{config.renderSummary(result)}</View> : null}
+            <StatCard label={config.labels?.duplicates ?? 'Já cadastrados / repetidos'} value={result?.duplicates ?? 0} tone="muted" />
+            <StatCard label="Com erro" value={result?.errors ?? 0} tone="danger" />
+            <StatCard label="Com aviso" value={result?.with_warnings ?? 0} tone="warning" />
+          </CardGrid>
+          {result && config.renderSummary ? <View style={styles.gap}>{config.renderSummary(result)}</View> : null}
 
           {problems.length > 0 ? (
             <View style={{ marginTop: space.lg }}>
@@ -347,25 +348,11 @@ export function ImportDialog({ config, visible, onClose, onImported }: Props) {
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: number; tone: 'success' | 'muted' | 'danger' | 'warning' }) {
-  const color = { success: colors.success, muted: colors.muted, danger: colors.danger, warning: colors.warning }[tone];
-  return (
-    <View style={styles.stat}>
-      <Text style={[styles.statValue, { color }]}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   gap: { marginBottom: space.md },
   text: { fontSize: font.md, color: colors.ink, lineHeight: 22, marginBottom: space.sm },
   muted: { color: colors.muted },
   bold: { fontWeight: '700' },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.sm },
-  stat: { flexGrow: 1, flexBasis: 140, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: space.md },
-  statValue: { fontSize: 24, fontWeight: '800' },
-  statLabel: { fontSize: font.sm, color: colors.muted },
   sectionTitle: { fontSize: font.lg, fontWeight: '700', color: colors.ink, marginBottom: space.sm },
   problem: { flexDirection: 'row', gap: space.md, paddingVertical: space.xs, borderTopWidth: 1, borderTopColor: colors.border },
   problemRow: { width: 80, fontSize: font.sm, fontWeight: '700', color: colors.muted },

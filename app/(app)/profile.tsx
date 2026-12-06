@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, errorMessage } from '@/lib/api';
 import { formatPhone, MASKS, unmask } from '@/lib/masks';
-import { colors, font, radius, space } from '@/lib/theme';
+import { colors, space } from '@/lib/theme';
 import { ROLE_LABEL, StoreUser } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Feedback';
 import { TextField } from '@/components/ui/Inputs';
+import { Card, CardGrid } from '@/components/ui/Card';
 import { Page } from '@/components/ui/Page';
 
 const MIN_PASSWORD = 8;
@@ -89,33 +90,28 @@ export default function ProfileScreen() {
       {loadError ? <Banner message={loadError} /> : null}
 
       {profile ? (
-        <View style={styles.cols}>
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Dados pessoais</Text>
+        <CardGrid min={340} narrow>
+          <Card title="Dados pessoais">
             {saveMsg ? <View style={styles.gap}><Banner tone={saveMsg.tone} message={saveMsg.text} /></View> : null}
             <TextField label="Nome" required value={first} onChangeText={setFirst} maxLength={100} />
             <TextField label="Sobrenome" value={last} onChangeText={setLast} maxLength={100} />
             <TextField label="Telefone" mask="phone" value={phone} onChangeText={setPhone} />
             <Button label="Salvar" onPress={saveProfile} loading={saving} />
-          </View>
+          </Card>
 
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Trocar senha</Text>
+          <Card title="Trocar senha">
             {pwMsg ? <View style={styles.gap}><Banner tone={pwMsg.tone} message={pwMsg.text} /></View> : null}
             <TextField label="Senha atual" secure value={current} onChangeText={setCurrent} autoComplete="current-password" />
             <TextField label="Nova senha" secure value={next} onChangeText={setNext} autoComplete="new-password" help={`Mínimo de ${MIN_PASSWORD} caracteres.`} />
             <TextField label="Confirmar nova senha" secure value={confirm} onChangeText={setConfirm} autoComplete="new-password" onSubmit={changePassword} />
             <Button label="Alterar senha" onPress={changePassword} loading={changing} />
-          </View>
-        </View>
+          </Card>
+        </CardGrid>
       ) : null}
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  cols: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xl, alignItems: 'flex-start' },
-  card: { flexGrow: 1, flexBasis: 340, maxWidth: 520, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.lg },
-  cardTitle: { fontSize: font.lg, fontWeight: '700', color: colors.ink, marginBottom: space.md },
   gap: { marginBottom: space.md },
 });

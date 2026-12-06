@@ -1,0 +1,122 @@
+import React, { createContext, useContext } from 'react';
+import { ActivityIndicator, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { colors, font, radius, space } from '@/lib/theme';
+
+/** Widest a form card gets (store, profile) */
+export const FORM_WIDTH = 560;
+
+// Inside a CardGrid a card fills its cell, the grid owns the spacing, and a compact grid makes its stats compact
+const GridContext = createContext<{ compact: boolean } | null>(null);
+
+interface CardProps {
+  title?: string;
+  children: React.ReactNode;
+  /** Makes the whole card a link, with a hover border */
+  onPress?: () => void;
+  /** A form card: capped at FORM_WIDTH */
+  narrow?: boolean;
+  /** Layout only (e.g. the PDV checkout width) */
+  style?: StyleProp<ViewStyle>;
+}
+
+/** White box with a border and an optional title: the block of every screen without a table (docs/SCREENS.md). */
+export function Card({ title, children, onPress, narrow, style }: CardProps) {
+  const grid = useContext(GridContext);
+  const base = [styles.card, grid ? styles.fill : styles.alone, narrow && styles.narrow, style];
+  const body = (
+    <>
+      {title ? <Text style={styles.title}>{title}</Text> : null}
+      {children}
+    </>
+  );
+  if (!onPress) return <View style={base}>{body}</View>;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="link" style={({ hovered }: any) => [base, hovered && styles.hover]}>
+      {body}
+    </Pressable>
+  );
+}
+
+interface GridProps {
+  children: React.ReactNode;
+  /** Narrowest a cell gets before the row wraps */
+  min?: number;
+  /** Cells capped at FORM_WIDTH (form cards side by side) */
+  narrow?: boolean;
+  /** Smaller gap and smaller stats, for dialogs */
+  compact?: boolean;
+}
+
+/** Cards side by side with equal heights; wraps onto new rows when the screen is narrow. */
+export function CardGrid({ children, min = 220, narrow, compact }: GridProps) {
+  return (
+    <GridContext.Provider value={compact ? COMPACT : NORMAL}>
+      <View style={[styles.grid, compact && styles.gridCompact]}>
+        {React.Children.toArray(children)
+          .filter(Boolean)
+          .map((child, i) => (
+            <View key={(child as React.ReactElement).key ?? i} style={[styles.cell, { flexBasis: min }, narrow && styles.narrow]}>
+              {child}
+            </View>
+          ))}
+      </View>
+    </GridContext.Provider>
+  );
+}
+
+const COMPACT = { compact: true };
+const NORMAL = { compact: false };
+
+type Tone = 'default' | 'success' | 'warning' | 'danger' | 'muted';
+const TONE_COLOR: Record<Tone, string> = {
+  default: colors.ink,
+  success: colors.success,
+  warning: colors.warning,
+  danger: colors.danger,
+  muted: colors.muted,
+};
+
+interface StatProps {
+  label: string;
+  value: React.ReactNode;
+  hint?: string;
+  tone?: Tone;
+  /** Shows a spinner in place of the value */
+  loading?: boolean;
+  onPress?: () => void;
+}
+
+/** One number with its label (and a hint below): dashboard, reports and dialog summaries. Put them in a CardGrid. */
+export function StatCard({ label, value, hint, tone = 'default', loading, onPress }: StatProps) {
+  const compact = useContext(GridContext)?.compact ?? false;
+  return (
+    <Card onPress={onPress} style={compact && styles.compact}>
+      <Text style={[styles.label, compact && styles.labelCompact]}>{label}</Text>
+      {loading ? (
+        <ActivityIndicator color={colors.primary} style={styles.spinner} />
+      ) : (
+        <Text style={[styles.value, compact && styles.valueCompact, { color: TONE_COLOR[tone] }]}>{value}</Text>
+      )}
+      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.lg },
+  alone: { marginBottom: space.lg },
+  fill: { flexGrow: 1 },
+  narrow: { maxWidth: FORM_WIDTH },
+  hover: { borderColor: colors.primary },
+  title: { fontSize: font.lg, fontWeight: '700', color: colors.ink, marginBottom: space.md },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg, marginBottom: space.lg },
+  gridCompact: { gap: space.sm },
+  cell: { flexGrow: 1 },
+  compact: { padding: space.md },
+  label: { fontSize: font.md, fontWeight: '600', color: colors.muted },
+  labelCompact: { fontSize: font.sm },
+  value: { fontSize: 28, fontWeight: '800', marginVertical: 2 },
+  valueCompact: { fontSize: font.xl },
+  hint: { fontSize: font.sm, color: colors.muted },
+  spinner: { alignSelf: 'flex-start', marginVertical: space.sm },
+});

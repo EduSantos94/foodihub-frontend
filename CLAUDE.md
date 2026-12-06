@@ -40,7 +40,7 @@ Docker image has to be rebuilt to change it. The `VITE_FOODIHUB_API_URL` in `doc
   `decimal`, `integer`). They mirror the backend's `utils/brazil.ts`. Values go to the API with only digits/alphanumerics.
 - `components/ui/` provides the primitives: `Page` (frame of every screen), `SearchTable` (search + table + load more),
   `Button`, `TextField`/`SelectField`/`SwitchField`, `Dialog`/`ConfirmDialog`, `DataTable` (becomes cards below 700px),
-  `ListFooter`/`LinkText`, `Banner`/`Messages`/badges, and `Cell` (`Primary`/`Secondary`/`Plain`).
+  `ListFooter`/`LinkText`, `Card`/`CardGrid`/`StatCard`, `Banner`/`Messages`/badges, and `Cell` (`Primary`/`Secondary`/`Plain`).
 - `lib/useInfiniteList.ts` loads a list endpoint 10 at a time (`useSearchList`, `useInfiniteList`, `useDebounced`).
 - `components/ResourcePage.tsx` is a **config-driven CRUD page**. Most simple screens (`suppliers`, `supplies`,
   `categories`, `products`, `customers`, `users`, `stores`) are just a `ResourceConfig` (columns + fields + endpoint).

@@ -3,11 +3,12 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
 import { formatBRL, formatDateTime, fullName, recordLabel } from '@/lib/format';
 import { formatCpf, formatPhone } from '@/lib/masks';
-import { colors, font, radius, space } from '@/lib/theme';
+import { colors, font, space } from '@/lib/theme';
 import { Customer, CustomerOrderSummary, PAYMENT_STATUS_LABEL, PAYMENT_STATUS_TONE, Sale, STATUS_LABEL, STATUS_TONE } from '@/lib/types';
 import { useInfiniteList } from '@/lib/useInfiniteList';
 import { Button } from './ui/Button';
 import { Badge, Banner, EmptyState } from './ui/Feedback';
+import { CardGrid, StatCard } from './ui/Card';
 import { ListFooter } from './ui/ListFooter';
 import { Dialog } from './ui/Modal';
 
@@ -81,14 +82,14 @@ export function CustomerHistoryDialog({ customerId, onClose, actions }: Props) {
       ) : null}
 
       {summary ? (
-        <View style={styles.stats}>
-          <Stat label="Pedidos" value={String(summary.orders)} hint={summary.cancelled ? `+ ${summary.cancelled} cancelado${summary.cancelled > 1 ? 's' : ''}` : undefined} />
-          <Stat label="Total gasto" value={formatBRL(summary.total_spent)} />
-          <Stat label="Ticket médio" value={formatBRL(summary.average_ticket)} />
-          <Stat label="Último pedido" value={dateOnly(summary.last_order_at)} hint={idle === null ? undefined : idle === 0 ? 'hoje' : `há ${idle} dia${idle > 1 ? 's' : ''}`} />
-          <Stat label="Primeiro pedido" value={dateOnly(summary.first_order_at)} />
-          {summary.pending_amount > 0 ? <Stat label="A receber" value={formatBRL(summary.pending_amount)} warn /> : null}
-        </View>
+        <CardGrid min={150} compact>
+          <StatCard label="Pedidos" value={String(summary.orders)} hint={summary.cancelled ? `+ ${summary.cancelled} cancelado${summary.cancelled > 1 ? 's' : ''}` : undefined} />
+          <StatCard label="Total gasto" value={formatBRL(summary.total_spent)} />
+          <StatCard label="Ticket médio" value={formatBRL(summary.average_ticket)} />
+          <StatCard label="Último pedido" value={dateOnly(summary.last_order_at)} hint={idle === null ? undefined : idle === 0 ? 'hoje' : `há ${idle} dia${idle > 1 ? 's' : ''}`} />
+          <StatCard label="Primeiro pedido" value={dateOnly(summary.first_order_at)} />
+          {summary.pending_amount > 0 ? <StatCard label="A receber" value={formatBRL(summary.pending_amount)} tone="danger" /> : null}
+        </CardGrid>
       ) : null}
 
       <Text style={styles.section}>Pedidos</Text>
@@ -134,26 +135,11 @@ export function CustomerHistoryDialog({ customerId, onClose, actions }: Props) {
   );
 }
 
-function Stat({ label, value, hint, warn }: { label: string; value: string; hint?: string; warn?: boolean }) {
-  return (
-    <View style={styles.stat}>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text style={[styles.statValue, warn && { color: colors.danger }]}>{value}</Text>
-      {hint ? <Text style={styles.statHint}>{hint}</Text> : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   gap: { marginBottom: space.md },
   line: { fontSize: font.md, color: colors.ink, marginBottom: 2 },
   muted: { fontSize: font.sm, color: colors.muted },
   badge: { marginTop: space.xs, alignSelf: 'flex-start' },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.lg },
-  stat: { flexGrow: 1, flexBasis: 150, padding: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg },
-  statLabel: { fontSize: 12, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.4 },
-  statValue: { fontSize: font.lg, fontWeight: '800', color: colors.ink, marginTop: 2 },
-  statHint: { fontSize: font.sm, color: colors.muted },
   section: { fontSize: font.md, fontWeight: '700', color: colors.ink, marginBottom: space.xs },
   order: { flexDirection: 'row', gap: space.md, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
   orderMain: { flex: 1, minWidth: 0 },
