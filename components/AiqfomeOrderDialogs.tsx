@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { api, errorMessage, listPage } from '@/lib/api';
+import { api, errorMessage } from '@/lib/api';
+import { SearchPicker } from './SearchPicker';
 import { useDebounced } from '@/lib/useInfiniteList';
 import { formatBRL, fullName, parseDecimal, toInputNumber } from '@/lib/format';
 import { MASKS, unmask } from '@/lib/masks';
@@ -159,9 +160,8 @@ const lineTotal = (l: Line): number => {
 };
 
 export function AiqfomeItemsDialog({ sale, onClose, onSaved }: Props) {
-  const [products, setProducts] = useState<Product[]>([]);
   const [lines, setLines] = useState<Line[]>([]);
-  const [pick, setPick] = useState('');
+  const [pick, setPick] = useState<Product | null>(null);
   const [qty, setQty] = useState('1');
   const [discount, setDiscount] = useState('');
   const [saving, setSaving] = useState(false);
@@ -178,22 +178,23 @@ export function AiqfomeItemsDialog({ sale, onClose, onSaved }: Props) {
         discount: i.discount_percent ? toInputNumber(i.discount_percent) : '',
       }))
     );
-    setPick('');
+    setPick(null);
     setQty('1');
     setDiscount('');
     setError(null);
-    listPage<Product>('/api/products', 1, 100)
-      .then((r) => setProducts(r.data.filter((p) => p.active)))
-      .catch((e) => setError(errorMessage(e, 'Não foi possível carregar os produtos.')));
   }, [sale]);
 
-  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  // a product already saved in the order keeps the price of back then (the backend does the same on save)
+  const savedPrice = (productId: string) => {
+    const item = (sale?.items ?? []).find((i) => i.product_id === productId);
+    return item ? Number(item.unit_price) : undefined;
+  };
   const itemsTotal = Math.round(lines.reduce((sum, l) => sum + lineTotal(l), 0) * 100) / 100;
   const badDiscount = lines.some((l) => Number.isNaN(percentOf(l.discount)));
   const diff = sale ? Math.round((itemsTotal - Number(sale.subtotal)) * 100) / 100 : 0;
 
   const add = () => {
-    const product = byId.get(pick);
+    const product = pick;
     const n = Number(qty);
     if (!product) return setError('Escolha um produto.');
     if (!Number.isInteger(n) || n <= 0) return setError('A quantidade deve ser um número inteiro maior que zero.');
@@ -203,9 +204,9 @@ export function AiqfomeItemsDialog({ sale, onClose, onSaved }: Props) {
       const found = prev.find((l) => l.product_id === product.id);
       // the same product again adds to the quantity; a discount typed now replaces the line's one
       if (found) return prev.map((l) => (l === found ? { ...l, quantity: l.quantity + n, discount: discount.trim() ? discount : l.discount } : l));
-      return [...prev, { product_id: product.id, name: product.name, price: Number(product.price), quantity: n, discount }];
+      return [...prev, { product_id: product.id, name: product.name, price: savedPrice(product.id) ?? Number(product.price), quantity: n, discount }];
     });
-    setPick('');
+    setPick(null);
     setQty('1');
     setDiscount('');
   };
@@ -258,18 +259,22 @@ export function AiqfomeItemsDialog({ sale, onClose, onSaved }: Props) {
     >
       {error ? <View style={styles.gap}><Banner message={error} /></View> : null}
       <Text style={[styles.note, styles.gap]}>
-        Os itens saem do estoque ao salvar (e voltam se você removê-los ou se o pedido for cancelado). O preço é o do cadastro do
-        produto; o total do pedido continua o do aiqfome.
+        Os itens saem do estoque ao salvar (e voltam se você removê-los ou se o pedido for cancelado). Um produto novo no pedido
+        entra com o preço do cadastro; os que já estavam mantêm o preço da época. O total do pedido continua o do aiqfome.
       </Text>
 
       <View style={styles.row}>
         <View style={{ flex: 3, minWidth: 200 }}>
-          <SelectField
-            label="Produto"
+          <SearchPicker<Product>
+            endpoint="/api/products"
             value={pick}
             onChange={setPick}
-            options={products.map((p) => ({ value: p.id, label: `${p.name} · ${formatBRL(p.price)} · estoque ${p.amount}` }))}
-            placeholder={products.length ? 'Escolha o produto' : 'Nenhum produto ativo'}
+            label="Produto"
+            placeholder="Buscar pelo nome do produto"
+            emptyText="Nenhum produto ativo encontrado."
+            title={(p) => p.name}
+            subtitle={(p) => `${formatBRL(savedPrice(p.id) ?? p.price)} · estoque ${p.amount}`}
+            filter={(p) => p.active || savedPrice(p.id) !== undefined}
           />
         </View>
         <View style={{ flex: 1, minWidth: 80 }}><TextField label="Qtd." mask="integer" value={qty} onChangeText={setQty} /></View>

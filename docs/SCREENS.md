@@ -50,7 +50,8 @@ Filtros extras, como o status das vendas, entram em `params`. Mudar `params` rec
 O diálogo rola por conta própria, então o botão "Carregar mais" é quem carrega.
 
 **Seletor com muitos registros** (escolher um cliente ou um produto): busque na API enquanto a pessoa digita
-(`?search=&limit=8`). Para cliente, use o `CustomerPicker` (`components/CustomerPicker.tsx`), como no PDV. A grade de
+(`?search=&limit=8`). Use o `SearchPicker` (`components/SearchPicker.tsx`), como no seletor de produto do diálogo "Itens"; para
+cliente já existe o `CustomerPicker`, usado no PDV. A grade de
 produtos do PDV também busca na API e avisa quando há mais produtos do que os mostrados. `listPage(endpoint, 1, 100)` só vale para listas que
 continuam pequenas, como categorias ou unidades.
 
