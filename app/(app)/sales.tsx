@@ -1,20 +1,24 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { api, errorMessage, listPage, Page } from '@/lib/api';
+import { api, errorMessage } from '@/lib/api';
 import { formatBRL, fullName } from '@/lib/format';
+import { useDebounced, useInfiniteList, useScrollToLoad } from '@/lib/useInfiniteList';
 import { colors, font, space } from '@/lib/theme';
 import {
-  Customer, DELIVERY_LABEL, Integration, PAYMENT_LABEL, PAYMENT_STATUS_LABEL, Sale, SaleStatus, STATUS_LABEL,
+  DELIVERY_LABEL, Integration, PAYMENT_LABEL, PAYMENT_STATUS_LABEL, Sale, SaleStatus, STATUS_LABEL,
 } from '@/lib/types';
 import { AIQFOME_IMPORT } from '@/components/AiqfomeImport';
+import { AiqfomeCustomerDialog, AiqfomeEditDialog, AiqfomeItemsDialog } from '@/components/AiqfomeOrderDialogs';
+import { CustomerHistoryDialog } from '@/components/CustomerHistoryDialog';
 import { ImportDialog } from '@/components/ImportDialog';
 import { Button } from '@/components/ui/Button';
 import { DataTable } from '@/components/ui/DataTable';
 import { Badge, Banner } from '@/components/ui/Feedback';
 import { Plain, Primary, Secondary } from '@/components/ui/Cell';
-import { SelectField } from '@/components/ui/Inputs';
+import { SelectField, TextField } from '@/components/ui/Inputs';
+import { LinkText, ListFooter } from '@/components/ui/ListFooter';
 import { ConfirmDialog, Dialog } from '@/components/ui/Modal';
 
 const NEXT: Partial<Record<SaleStatus, { status: SaleStatus; label: string }>> = {
@@ -36,11 +40,12 @@ export default function SalesScreen() {
   const router = useRouter();
   const canCancel = user?.role === 'admin' || user?.role === 'manager';
 
-  const [page, setPage] = useState(1);
   const [status, setStatus] = useState('');
-  const [result, setResult] = useState<Page<Sale> | null>(null);
-  const [customers, setCustomers] = useState<Map<string, string>>(new Map());
-  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const term = useDebounced(search.trim());
+  const params = useMemo(() => ({ status: status || undefined, search: term || undefined }), [status, term]);
+  const list = useInfiniteList<Sale>('/api/sales', params, { fallbackError: 'Não foi possível carregar as vendas.' });
+  const scroll = useScrollToLoad(list);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -52,23 +57,12 @@ export default function SalesScreen() {
   // The aiqfome import is offered only to admin/manager of a store with an active aiqfome integration
   const [aiqfomeActive, setAiqfomeActive] = useState(false);
   const [importing, setImporting] = useState(false);
-
-  const load = useCallback(async (p: number, st: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await api.get('/api/sales', { params: { page: p, limit: 10, status: st || undefined } });
-      setResult({ data: res.data.data ?? [], pagination: res.data.pagination });
-    } catch (e) {
-      setError(errorMessage(e, 'Não foi possível carregar as vendas.'));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load(page, status);
-  }, [load, page, status]);
+  // Hand corrections of aiqfome orders (the report has no products and only the customer's first name)
+  const [correcting, setCorrecting] = useState<Sale | null>(null);
+  const [itemsFor, setItemsFor] = useState<Sale | null>(null);
+  const [customerFor, setCustomerFor] = useState<Sale | null>(null);
+  // the customer's record and order history, opened from their name
+  const [historyFor, setHistoryFor] = useState<string | null>(null);
 
   useEffect(() => {
     if (!canCancel) return;
@@ -78,11 +72,16 @@ export default function SalesScreen() {
       .catch(() => setAiqfomeActive(false));
   }, [canCancel]);
 
-  useEffect(() => {
-    listPage<Customer>('/api/customers', 1, 100)
-      .then((r) => setCustomers(new Map(r.data.map((c) => [c.id, fullName(c)]))))
-      .catch(() => undefined);
-  }, []);
+  const aiqfomeSaved = (saved: Sale, message: string) => {
+    setCorrecting(null);
+    setItemsFor(null);
+    setCustomerFor(null);
+    setError(null);
+    setNotice(message);
+    // the saved sale has no customer_name: keep the one listed while the customer is the same
+    setDetail((d) => (d && d.id === saved.id ? { ...saved, customer_name: d.customer_id === saved.customer_id ? d.customer_name : undefined } : d));
+    list.refresh();
+  };
 
   const update = async (sale: Sale, body: Record<string, unknown>, done: string) => {
     setBusyId(sale.id);
@@ -91,7 +90,7 @@ export default function SalesScreen() {
     try {
       await api.put(`/api/sales/${sale.id}`, body);
       setNotice(done);
-      await load(page, status);
+      await list.refresh();
     } catch (e) {
       setError(errorMessage(e, 'Não foi possível atualizar a venda.'));
     } finally {
@@ -107,7 +106,7 @@ export default function SalesScreen() {
       await api.post(`/api/sales/${cancelling.id}/cancel`);
       setCancelling(null);
       setNotice('Venda cancelada e estoque devolvido.');
-      await load(page, status);
+      await list.refresh();
     } catch (e) {
       setCancelError(errorMessage(e, 'Não foi possível cancelar.'));
     } finally {
@@ -116,7 +115,7 @@ export default function SalesScreen() {
   };
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.page} contentContainerStyle={styles.content} {...scroll}>
       <View style={styles.header}>
         <View style={{ flex: 1, minWidth: 220 }}>
           <Text style={styles.title} accessibilityRole="header">Vendas</Text>
@@ -126,12 +125,17 @@ export default function SalesScreen() {
         <Button label="+ Nova venda" onPress={() => router.push('/pdv' as any)} />
       </View>
 
-      <View style={{ maxWidth: 260 }}>
-        <SelectField label="Filtrar" value={status} onChange={(v) => { setPage(1); setStatus(v); }} options={FILTER} />
+      <View style={styles.filters}>
+        <View style={styles.search}>
+          <TextField label="Buscar" placeholder="Cliente, nº da venda ou do pedido aiqfome" value={search} onChangeText={setSearch} />
+        </View>
+        <View style={styles.status}>
+          <SelectField label="Status" value={status} onChange={setStatus} options={FILTER} />
+        </View>
       </View>
 
       {notice ? <View style={styles.gap}><Banner tone="success" message={notice} /></View> : null}
-      {error ? <View style={styles.gap}><Banner message={error} /></View> : null}
+      {error || list.error ? <View style={styles.gap}><Banner message={(error ?? list.error)!} /></View> : null}
 
       <DataTable
         columns={[
@@ -144,7 +148,7 @@ export default function SalesScreen() {
                 <Secondary>{new Date(s.sale_date).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</Secondary>
                 {fromAiqfome(s) ? (
                   <View style={styles.badge}>
-                    <Badge label="aiqfome" tone="neutral" />
+                    <Badge label={s.integration?.edited_at ? 'aiqfome · corrigido' : 'aiqfome'} tone="neutral" />
                   </View>
                 ) : null}
               </>
@@ -155,7 +159,11 @@ export default function SalesScreen() {
             title: 'Cliente',
             render: (s: Sale) => (
               <>
-                <Plain>{(s.customer_id && customers.get(s.customer_id)) || (fromAiqfome(s) && s.integration?.origin_data?.customer_name) || 'Balcão'}</Plain>
+                {s.customer_id ? (
+                  <LinkText label={s.customer_name || 'Cliente removido'} hint="Abre o cadastro e os pedidos do cliente" onPress={() => setHistoryFor(s.customer_id!)} />
+                ) : (
+                  <Plain>{(fromAiqfome(s) && s.integration?.origin_data?.customer_name) || 'Balcão'}</Plain>
+                )}
                 <Secondary>{DELIVERY_LABEL[s.delivery_type]}</Secondary>
               </>
             ),
@@ -187,16 +195,23 @@ export default function SalesScreen() {
             ),
           },
         ]}
-        rows={result?.data ?? []}
+        rows={list.rows}
         rowKey={(s) => s.id}
-        loading={loading}
+        loading={list.loading}
         emptyTitle="Nenhuma venda encontrada"
-        emptyHint="Use “Nova venda” para registrar a primeira."
-        pagination={result?.pagination}
-        onPageChange={setPage}
+        emptyHint={term || status ? 'Tente outra busca ou outro status.' : 'Use “Nova venda” para registrar a primeira.'}
         actions={(s) => {
-          // aiqfome orders follow the file: changing them here would be undone by the next import
-          if (fromAiqfome(s)) return <Button label="Detalhes" variant="ghost" small onPress={() => setDetail(s)} />;
+          // aiqfome orders are changed only through their own dialogs (the next import respects a hand correction)
+          if (fromAiqfome(s)) {
+            return (
+              <>
+                <Button label="Detalhes" variant="ghost" small onPress={() => setDetail(s)} />
+                {canCancel ? <Button label="Corrigir" variant="ghost" small onPress={() => setCorrecting(s)} /> : null}
+                {canCancel && s.status !== 'cancelled' ? <Button label="Itens" variant="ghost" small onPress={() => setItemsFor(s)} /> : null}
+                {canCancel ? <Button label="Cliente" variant="ghost" small onPress={() => setCustomerFor(s)} /> : null}
+              </>
+            );
+          }
           const next = NEXT[s.status];
           const busy = busyId === s.id;
           return (
@@ -213,6 +228,7 @@ export default function SalesScreen() {
           );
         }}
       />
+      <ListFooter shown={list.rows.length} total={list.total} hasMore={list.hasMore} loadingMore={list.loadingMore} onLoadMore={list.loadMore} noun="vendas" />
 
       <Dialog
         visible={detail !== null}
@@ -224,7 +240,10 @@ export default function SalesScreen() {
           <View>
             {(detail.items ?? []).map((i) => (
               <View key={i.id} style={styles.itemRow}>
-                <Text style={styles.itemName}>{i.quantity}× {i.product_name}</Text>
+                <Text style={[styles.itemName, styles.shrink]}>
+                  {i.quantity}× {i.product_name}
+                  {i.discount_percent ? <Text style={styles.muted}>{` (−${String(i.discount_percent).replace('.', ',')}%)`}</Text> : null}
+                </Text>
                 <Text style={styles.itemName}>{formatBRL(i.total_price)}</Text>
               </View>
             ))}
@@ -236,7 +255,10 @@ export default function SalesScreen() {
               <View style={styles.aiqfome}>
                 <Text style={styles.aiqfomeTitle}>Pedido aiqfome {detail.integration.external_order_number ?? ''}</Text>
                 {detail.integration.origin_data?.customer_name ? (
-                  <View style={styles.itemRow}><Text style={[styles.muted, styles.shrink]}>Cliente</Text><Text style={styles.itemName}>{detail.integration.origin_data.customer_name}</Text></View>
+                  <View style={styles.itemRow}><Text style={[styles.muted, styles.shrink]}>Cliente no aiqfome</Text><Text style={styles.itemName}>{detail.integration.origin_data.customer_name}</Text></View>
+                ) : null}
+                {detail.customer_id ? (
+                  <View style={styles.itemRow}><Text style={[styles.muted, styles.shrink]}>Cliente cadastrado</Text><LinkText label={detail.customer_name || 'Abrir cadastro'} onPress={() => setHistoryFor(detail.customer_id!)} /></View>
                 ) : null}
                 <View style={styles.itemRow}>
                   <Text style={[styles.muted, styles.shrink]}>Pagamento</Text>
@@ -258,7 +280,10 @@ export default function SalesScreen() {
                   </View>
                 ) : null}
                 <Text style={[styles.muted, { marginTop: space.sm, fontSize: font.sm }]}>
-                  Pedido importado do arquivo do aiqfome, sem itens e sem mexer no estoque. Uma nova importação atualiza o status e os valores deste pedido.
+                  {detail.integration.edited_at
+                    ? `Corrigido à mão em ${new Date(detail.integration.edited_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}: novas importações não alteram mais este pedido.`
+                    : 'Pedido importado do relatório do aiqfome. Uma nova importação atualiza o status e os valores, até você corrigi-lo à mão.'}
+                  {(detail.items ?? []).length > 0 ? ' Os itens foram incluídos à mão e baixaram o estoque.' : ' Sem itens: use “Itens” para incluir os produtos comprados.'}
                 </Text>
               </View>
             ) : null}
@@ -268,11 +293,31 @@ export default function SalesScreen() {
         ) : null}
       </Dialog>
 
+      <AiqfomeEditDialog sale={correcting} onClose={() => setCorrecting(null)} onSaved={aiqfomeSaved} />
+      <AiqfomeItemsDialog sale={itemsFor} onClose={() => setItemsFor(null)} onSaved={aiqfomeSaved} />
+      <AiqfomeCustomerDialog sale={customerFor} onClose={() => setCustomerFor(null)} onSaved={aiqfomeSaved} />
+
       <ImportDialog
         config={AIQFOME_IMPORT}
         visible={importing}
         onClose={() => setImporting(false)}
-        onImported={() => (page === 1 ? load(1, status) : setPage(1))}
+        onImported={() => list.reset()}
+      />
+
+      <CustomerHistoryDialog
+        customerId={historyFor}
+        onClose={() => setHistoryFor(null)}
+        actions={(c) => (
+          <Button
+            label="Abrir cadastro"
+            variant="secondary"
+            onPress={() => {
+              setHistoryFor(null);
+              setDetail(null);
+              router.push({ pathname: '/customers', params: { q: fullName(c) } } as any);
+            }}
+          />
+        )}
       />
 
       <ConfirmDialog
@@ -296,6 +341,9 @@ const styles = StyleSheet.create({
   title: { fontSize: font.xxl, fontWeight: '800', color: colors.ink },
   subtitle: { fontSize: font.md, color: colors.muted, marginTop: space.xs },
   gap: { marginBottom: space.lg },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, alignItems: 'flex-start' },
+  search: { flexGrow: 1, flexBasis: 280, maxWidth: 520 },
+  status: { flexBasis: 200, flexGrow: 0, minWidth: 180 },
   itemRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space.xs },
   itemName: { fontSize: font.md, color: colors.ink },
   muted: { fontSize: font.md, color: colors.muted },

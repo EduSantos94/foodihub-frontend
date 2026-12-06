@@ -4,7 +4,9 @@ import { api, errorMessage, listPage, Page } from '@/lib/api';
 import { parseDecimal, toInputNumber } from '@/lib/format';
 import { MASKS, MaskName, unmask } from '@/lib/masks';
 import { colors, font, space } from '@/lib/theme';
+import { useDebounced, useInfiniteList, useScrollToLoad } from '@/lib/useInfiniteList';
 import { Button } from './ui/Button';
+import { ListFooter } from './ui/ListFooter';
 import { DataTable, Column } from './ui/DataTable';
 import { Banner } from './ui/Feedback';
 import { SelectField, SwitchField, TextField, Option } from './ui/Inputs';
@@ -64,6 +66,11 @@ export interface ResourceConfig<T extends { id: string }> {
   minPasswordLength?: number;
   /** Last change to the body before it is sent (e.g. fill a hidden field, move values into a JSON column) */
   toPayload?: (payload: Record<string, unknown>, ctx: { values: Values; row: T | null }) => Record<string, unknown>;
+  /**
+   * Loads 10 at a time as the page scrolls, with a search field on top (the endpoint must take `?search=`).
+   * Without it the list has pages.
+   */
+  infinite?: { searchPlaceholder: string; plural: string };
 }
 
 export interface RowActionContext {
@@ -81,13 +88,28 @@ interface Props<T extends { id: string }> {
   headerActions?: (ctx: RowActionContext) => React.ReactNode;
   /** Message when the user cannot write */
   readOnlyNote?: string;
+  /** Text the search field starts with (infinite lists only), e.g. from a link of another screen */
+  initialSearch?: string;
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const maskOf = (f: FieldDef): MaskName | undefined => f.mask ?? (f.type === 'decimal' ? 'decimal' : f.type === 'integer' ? 'integer' : undefined);
 
-export function ResourcePage<T extends { id: string }>({ config, canWrite, rowActions, headerActions, readOnlyNote }: Props<T>) {
+export function ResourcePage<T extends { id: string }>({ config, canWrite, rowActions, headerActions, readOnlyNote, initialSearch }: Props<T>) {
+  const infinite = !!config.infinite;
+  const [search, setSearch] = useState(initialSearch ?? '');
+  useEffect(() => {
+    if (initialSearch !== undefined) setSearch(initialSearch);
+  }, [initialSearch]);
+  const term = useDebounced(search.trim());
+  const listParams = useMemo(() => ({ search: term || undefined }), [term]);
+  const list = useInfiniteList<T>(config.endpoint, listParams, {
+    enabled: infinite,
+    fallbackError: `Não foi possível carregar ${config.title.toLowerCase()}.`,
+  });
+  const scroll = useScrollToLoad(list);
+
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<Page<T> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -124,8 +146,12 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
   );
 
   useEffect(() => {
-    load(page);
-  }, [load, page]);
+    if (!infinite) load(page);
+  }, [load, page, infinite]);
+
+  const rows = infinite ? list.rows : (result?.data ?? []);
+  /** Loads again what is on screen after a change */
+  const reload = () => (infinite ? list.refresh() : load(page));
 
   // id -> label maps for columns that reference other resources
   useEffect(() => {
@@ -256,7 +282,8 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
       else await api.put(`${config.endpoint}/${(editing as T).id}`, buildPayload());
       setEditing(null);
       setNotice(isNew ? `${cap(config.singular)} ${config.feminine ? 'criada' : 'criado'} com sucesso.` : 'Alterações salvas.');
-      if (isNew && page !== 1) setPage(1);
+      if (infinite) await (isNew ? list.reset() : list.refresh());
+      else if (isNew && page !== 1) setPage(1);
       else await load(page);
     } catch (err) {
       setFormError(errorMessage(err));
@@ -275,7 +302,8 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
       setNotice(`${cap(config.singular)} ${config.feminine ? 'excluída' : 'excluído'}.`);
       // stay on a valid page when the last row of the last page was removed
       const left = (result?.data.length ?? 1) - 1;
-      if (left === 0 && page > 1) setPage(page - 1);
+      if (infinite) await list.refresh();
+      else if (left === 0 && page > 1) setPage(page - 1);
       else await load(page);
     } catch (err) {
       setDeleteError(errorMessage(err));
@@ -285,7 +313,9 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
   };
 
   const rowCtx: RowActionContext = {
-    reload: () => load(page),
+    reload: () => {
+      reload();
+    },
     notify: (m) => {
       setLoadError(null);
       setNotice(m);
@@ -300,7 +330,7 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
   const newLabel = `${config.feminine ? 'Nova' : 'Novo'} ${config.singular}`;
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.page} contentContainerStyle={styles.content} {...(infinite ? scroll : {})}>
       <View style={styles.header}>
         <View style={{ flex: 1, minWidth: 220 }}>
           <Text style={styles.title} accessibilityRole="header">
@@ -318,11 +348,16 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
           <Banner tone="success" message={notice} />
         </View>
       ) : null}
-      {loadError ? (
+      {config.infinite ? (
+        <View style={styles.search}>
+          <TextField label="Buscar" placeholder={config.infinite.searchPlaceholder} value={search} onChangeText={setSearch} />
+        </View>
+      ) : null}
+      {loadError || (infinite && list.error) ? (
         <View style={styles.gap}>
-          <Banner message={loadError} />
+          <Banner message={(loadError || list.error)!} />
           <View style={{ marginTop: space.sm, alignSelf: 'flex-start' }}>
-            <Button label="Tentar novamente" variant="secondary" small onPress={() => load(page)} />
+            <Button label="Tentar novamente" variant="secondary" small onPress={() => (infinite ? list.reset() : load(page))} />
           </View>
         </View>
       ) : null}
@@ -330,12 +365,16 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
       <View style={styles.gap}>
         <DataTable
           columns={columns}
-          rows={result?.data ?? []}
+          rows={rows}
           rowKey={(r) => r.id}
-          loading={loading}
-          emptyTitle={`Nenhum${config.feminine ? 'a' : ''} ${config.singular} ${config.feminine ? 'cadastrada' : 'cadastrado'}`}
-          emptyHint={canWrite && !config.noCreate ? (config.emptyHint ?? `Use “${newLabel}” para começar.`) : undefined}
-          pagination={result?.pagination}
+          loading={infinite ? list.loading : loading}
+          emptyTitle={
+            infinite && term
+              ? `Nenhum${config.feminine ? 'a' : ''} ${config.singular} ${config.feminine ? 'encontrada' : 'encontrado'} para “${term}”`
+              : `Nenhum${config.feminine ? 'a' : ''} ${config.singular} ${config.feminine ? 'cadastrada' : 'cadastrado'}`
+          }
+          emptyHint={infinite && term ? 'Busque por outra parte do nome, telefone ou e-mail.' : canWrite && !config.noCreate ? (config.emptyHint ?? `Use “${newLabel}” para começar.`) : undefined}
+          pagination={infinite ? undefined : result?.pagination}
           onPageChange={setPage}
           actions={
             canWrite
@@ -361,6 +400,16 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
                 : undefined
           }
         />
+        {config.infinite ? (
+          <ListFooter
+            shown={list.rows.length}
+            total={list.total}
+            hasMore={list.hasMore}
+            loadingMore={list.loadingMore}
+            onLoadMore={list.loadMore}
+            noun={config.infinite.plural}
+          />
+        ) : null}
       </View>
 
       <Dialog
@@ -439,4 +488,5 @@ const styles = StyleSheet.create({
   title: { fontSize: font.xxl, fontWeight: '700', color: colors.ink },
   subtitle: { fontSize: font.md, color: colors.muted, marginTop: 2 },
   gap: { marginTop: space.md },
+  search: { maxWidth: 520 },
 });

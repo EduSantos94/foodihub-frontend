@@ -32,6 +32,7 @@ const WARNING_TEXT: Record<string, string> = {
   amount_invalid: 'um valor opcional foi ignorado por não ser número',
   several_stores: 'o arquivo tem mais de uma loja',
   truncated: 'um texto longo foi cortado',
+  stock_returned: 'pedido cancelado: os itens voltam ao estoque',
 };
 
 const warningText = (code: string): string => {
@@ -47,6 +48,8 @@ const describe = (p: ImportProblem): string => {
     if (p.reason === 'repeated_in_file') return 'Pedido repetido no arquivo (ficou só a primeira linha).';
     if (p.reason === 'exists_not_imported') return 'Já existe uma venda lançada no FoodiHub com este número de pedido: ela não foi alterada.';
     if (p.reason === 'removed_meanwhile') return 'O pedido foi removido durante a importação (importação desfeita).';
+    if (p.reason === 'edited_manually') return 'Pedido corrigido à mão no FoodiHub: a correção foi mantida e o arquivo não o alterou.';
+    if (p.reason === 'reopened_with_items') return 'Pedido com itens foi reaberto no aiqfome: não foi alterado. Corrija o status à mão (os itens voltam a sair do estoque).';
     return 'Já importado.';
   }
   return `Atenção: ${p.warnings.map(warningText).join('; ')}.`;
@@ -97,7 +100,7 @@ export const AIQFOME_IMPORT: ImportConfig = {
   plural: 'pedidos',
   endpoint: '/api/sales/import-aiqfome',
   hint:
-    'No painel do aiqfome, exporte o "Relatório de pedidos" e escolha o arquivo .csv como ele veio. Os pedidos entram como vendas sem itens: não mexem no estoque e não criam clientes. Pedidos já importados são atualizados (por exemplo, se foram cancelados depois).',
+    'No painel do aiqfome, exporte o "Relatório de pedidos" e escolha o arquivo .csv como ele veio. Os pedidos entram como vendas sem itens: não mexem no estoque e não criam clientes (inclua itens e cliente depois, em cada pedido). Pedidos já importados são atualizados (por exemplo, se foram cancelados depois), menos os que você corrigiu à mão.',
   fields: [
     { key: 'order_number', label: 'Pedido', aliases: ['pedido'] },
     { key: 'date', label: 'Data', aliases: ['data'] },

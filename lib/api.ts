@@ -54,13 +54,25 @@ const API_MESSAGES: Record<string, string> = {
   'An order of this file was saved at the same time by another request; import again':
     'Um pedido do arquivo foi salvo ao mesmo tempo por outra ação. Importe de novo.',
   'Orders imported from aiqfome are updated by importing the file again':
-    'Pedidos do aiqfome só mudam importando o arquivo de novo.',
+    'Pedidos do aiqfome são corrigidos pelo botão “Corrigir” da tela de Vendas.',
+  'Cancelled sales cannot be changed': 'Venda cancelada não pode ser alterada.',
+  'Only orders imported from the aiqfome file can be changed here': 'Só pedidos importados do aiqfome podem ser alterados aqui.',
+  'Customer with this email already exists in this store': 'Já existe um cliente com este e-mail nesta loja.',
+};
+
+/** Messages that carry a name: [pattern, Portuguese text with $1] */
+const API_PATTERNS: [RegExp, string][] = [[/^Insufficient stock for product "(.*)"$/, 'Estoque insuficiente de “$1”.']];
+
+const translate = (message: string): string => {
+  if (API_MESSAGES[message]) return API_MESSAGES[message];
+  for (const [pattern, text] of API_PATTERNS) if (pattern.test(message)) return message.replace(pattern, text);
+  return message;
 };
 
 /** Human readable message from an API/network error. */
 export function errorMessage(err: unknown, fallback = 'Algo deu errado. Tente novamente.'): string {
   const e = err as AxiosError<{ error?: string; message?: string }>;
-  if (e?.response?.data?.error) return API_MESSAGES[e.response.data.error] ?? e.response.data.error;
+  if (e?.response?.data?.error) return translate(e.response.data.error);
   if (e?.response?.data?.message) return e.response.data.message;
   if (e?.code === 'ECONNABORTED') return 'O servidor demorou para responder.';
   if (e?.request && !e.response) return 'Não foi possível conectar ao servidor.';

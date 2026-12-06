@@ -1,27 +1,32 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import { ResourcePage, ResourceConfig } from '@/components/ResourcePage';
+import { CustomerHistoryDialog } from '@/components/CustomerHistoryDialog';
+import { LinkText } from '@/components/ui/ListFooter';
 import { ImportConfig, ImportDialog } from '@/components/ImportDialog';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/contexts/AuthContext';
 import { ActiveBadge } from '@/components/ui/Feedback';
 import { formatCpf, formatPhone } from '@/lib/masks';
-import { Plain, Primary, Secondary } from '@/components/ui/Cell';
+import { Plain, Secondary } from '@/components/ui/Cell';
 import { fullName } from '@/lib/format';
 import { Customer } from '@/lib/types';
 
-const config: ResourceConfig<Customer> = {
+/** `openHistory` shows the customer's record and orders (the name is a link) */
+const makeConfig = (openHistory: (c: Customer) => void): ResourceConfig<Customer> => ({
   title: 'Clientes',
-  subtitle: 'Quem compra de você.',
+  subtitle: 'Quem compra de você. Clique no nome para ver os pedidos.',
   singular: 'cliente',
   endpoint: '/api/customers',
   itemName: fullName,
+  infinite: { searchPlaceholder: 'Nome, telefone ou e-mail', plural: 'clientes' },
   columns: () => [
     {
       key: 'name',
       title: 'Cliente',
       render: (c) => (
         <>
-          <Primary>{fullName(c)}</Primary>
+          <LinkText label={fullName(c)} hint="Abre os pedidos do cliente" onPress={() => openHistory(c)} />
           <Secondary>{c.cpf ? formatCpf(c.cpf) : ''}</Secondary>
         </>
       ),
@@ -52,7 +57,7 @@ const config: ResourceConfig<Customer> = {
     { key: 'notes', label: 'Observações', type: 'textarea' },
     { key: 'active', label: 'Ativo', type: 'switch', editOnly: true },
   ],
-};
+});
 
 const WARNING_TEXT: Record<string, string> = {
   phone_invalid: 'telefone inválido, não foi importado',
@@ -109,11 +114,16 @@ export default function CustomersScreen() {
   const canImport = user?.role === 'admin' || user?.role === 'manager';
   const [importing, setImporting] = useState(false);
   const [reload, setReload] = useState<(() => void) | null>(null);
+  const [historyFor, setHistoryFor] = useState<string | null>(null);
+  // "Abrir cadastro" in Vendas sends the customer's name as ?q=
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  const config = useMemo(() => makeConfig((c) => setHistoryFor(c.id)), []);
 
   return (
     <>
       <ResourcePage
         config={config}
+        initialSearch={typeof q === 'string' ? q : undefined}
         canWrite
         headerActions={({ reload: r }) =>
           canImport ? (
@@ -128,6 +138,7 @@ export default function CustomersScreen() {
           ) : null
         }
       />
+      <CustomerHistoryDialog customerId={historyFor} onClose={() => setHistoryFor(null)} />
       <ImportDialog config={importConfig} visible={importing} onClose={() => setImporting(false)} onImported={() => reload?.()} />
     </>
   );

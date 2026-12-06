@@ -53,7 +53,22 @@ export interface Customer {
   cpf?: string;
   city?: string;
   state?: string;
+  delivery_address?: string;
+  zip_code?: string;
+  notes?: string;
   active: boolean;
+  created_at?: string;
+}
+
+/** `summary` of GET /api/sales?customer_id= (cancelled orders count only in `cancelled`) */
+export interface CustomerOrderSummary {
+  orders: number;
+  cancelled: number;
+  total_spent: number;
+  pending_amount: number;
+  average_ticket: number;
+  first_order_at: string | null;
+  last_order_at: string | null;
 }
 
 export type SaleStatus = 'pending' | 'preparing' | 'ready' | 'delivered' | 'cancelled';
@@ -67,6 +82,8 @@ export interface SaleItem {
   product_name?: string;
   quantity: number;
   unit_price: number;
+  /** Percent off (aiqfome promotions); total_price already has it applied */
+  discount_percent?: number;
   total_price: number;
   notes?: string;
 }
@@ -74,6 +91,8 @@ export interface SaleItem {
 export interface Sale {
   id: string;
   customer_id?: string;
+  /** Only in lists: the linked customer's name (null if the customer was removed) */
+  customer_name?: string | null;
   sale_number?: string;
   sale_date: string;
   delivery_type: DeliveryType;
@@ -109,6 +128,8 @@ export interface SaleIntegration {
   platform_fee: number | null;
   net_amount: number | null;
   paid_online: boolean | null;
+  /** aiqfome: when the order was corrected by hand (re-importing the file no longer changes it) */
+  edited_at?: string | null;
 }
 
 export const DELIVERY_LABEL: Record<DeliveryType, string> = { takeout: 'Retirada', delivery: 'Entrega', dine_in: 'No local' };
@@ -271,4 +292,16 @@ export interface ReportOverview {
   low_stock_supplies: { supply_id: string; name: string; unit_measure: string; amount: number; next_expiry_date?: string }[];
   integrations: { integration_id: string; name: string; type: IntegrationType; status: IntegrationStatus; pending_events: number; last_error?: string }[];
   webhook_errors: { id: string; integration_name: string; event_type: string; status: string; attempt_count: number; response_status?: number; created_at: string }[];
+}
+
+/** Owner withdrawal (pró-labore): money the owners take out of the store */
+export interface Withdrawal {
+  id: string;
+  /** YYYY-MM-DD */
+  withdrawn_on: string;
+  description: string;
+  category: string | null;
+  amount: number;
+  notes: string | null;
+  import_batch_id: string | null;
 }

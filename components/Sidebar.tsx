@@ -41,6 +41,7 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
       { href: '/suppliers', label: 'Fornecedores' },
     ],
   },
+  { title: 'Financeiro', items: [{ href: '/withdrawals', label: 'Retiradas (pró-labore)', roles: ['admin', 'manager'] }] },
   { title: 'Pessoas', items: [{ href: '/customers', label: 'Clientes' }] },
 ];
 
