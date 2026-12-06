@@ -1,14 +1,15 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View } from 'react-native';
 import { api, errorMessage, listPage } from '@/lib/api';
 import { parseDecimal, toInputNumber } from '@/lib/format';
 import { MASKS, MaskName, unmask } from '@/lib/masks';
-import { colors, font, space } from '@/lib/theme';
-import { useDebounced, useInfiniteList, useScrollToLoad } from '@/lib/useInfiniteList';
+import { space } from '@/lib/theme';
+import { useSearchList } from '@/lib/useInfiniteList';
 import { Button } from './ui/Button';
-import { ListFooter } from './ui/ListFooter';
-import { DataTable, Column } from './ui/DataTable';
-import { Banner } from './ui/Feedback';
+import { Column } from './ui/DataTable';
+import { Banner, Messages } from './ui/Feedback';
+import { Page } from './ui/Page';
+import { SearchTable } from './ui/SearchTable';
 import { SelectField, SwitchField, TextField, Option } from './ui/Inputs';
 import { ConfirmDialog, Dialog } from './ui/Modal';
 
@@ -98,18 +99,13 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const maskOf = (f: FieldDef): MaskName | undefined => f.mask ?? (f.type === 'decimal' ? 'decimal' : f.type === 'integer' ? 'integer' : undefined);
 
 export function ResourcePage<T extends { id: string }>({ config, canWrite, rowActions, headerActions, readOnlyNote, initialSearch }: Props<T>) {
-  const [search, setSearch] = useState(initialSearch ?? '');
-  useEffect(() => {
-    if (initialSearch !== undefined) setSearch(initialSearch);
-  }, [initialSearch]);
-  const term = useDebounced(search.trim());
-  const listParams = useMemo(() => ({ search: term || undefined }), [term]);
-  const list = useInfiniteList<T>(config.endpoint, listParams, {
+  const source = useSearchList<T>(config.endpoint, {
+    initialSearch,
     fallbackError: `Não foi possível carregar ${config.title.toLowerCase()}.`,
   });
-  const scroll = useScrollToLoad(list);
+  const { list } = source;
 
-  // messages of row actions (rowCtx.fail); list loading errors come from `list.error`
+  // messages of row actions (rowCtx.fail); list loading errors are shown by SearchTable
   const [loadError, setLoadError] = useState<string | null>(null);
   const [lookups, setLookups] = useState<Record<string, Map<string, string>>>({});
   const [notice, setNotice] = useState<string | null>(null);
@@ -126,9 +122,6 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
   const [deleting, setDeleting] = useState<T | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  /** Loads again what is on screen after a change, keeping the scroll */
-  const reload = () => list.refresh();
 
   // id -> label maps for columns that reference other resources
   useEffect(() => {
@@ -285,7 +278,7 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
 
   const rowCtx: RowActionContext = {
     reload: () => {
-      reload();
+      list.refresh();
     },
     notify: (m) => {
       setLoadError(null);
@@ -301,81 +294,50 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
   const newLabel = `${config.feminine ? 'Nova' : 'Novo'} ${config.singular}`;
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content} {...scroll}>
-      <View style={styles.header}>
-        <View style={{ flex: 1, minWidth: 220 }}>
-          <Text style={styles.title} accessibilityRole="header">
-            {config.title}
-          </Text>
-          {config.subtitle ? <Text style={styles.subtitle}>{config.subtitle}</Text> : null}
-        </View>
-        {headerActions?.(rowCtx)}
-        {canWrite && !config.noCreate ? <Button label={`+ ${newLabel}`} onPress={() => openForm('new')} /> : null}
-      </View>
-
-      {!canWrite && readOnlyNote ? <Banner tone="info" message={readOnlyNote} /> : null}
-      {notice ? (
-        <View style={styles.gap}>
-          <Banner tone="success" message={notice} />
-        </View>
-      ) : null}
-      <View style={styles.search}>
-        <TextField label="Buscar" placeholder={config.search.placeholder} value={search} onChangeText={setSearch} />
-      </View>
-      {loadError || list.error ? (
-        <View style={styles.gap}>
-          <Banner message={(loadError || list.error)!} />
-          <View style={{ marginTop: space.sm, alignSelf: 'flex-start' }}>
-            <Button label="Tentar novamente" variant="secondary" small onPress={() => list.reset()} />
-          </View>
-        </View>
-      ) : null}
-
-      <View style={styles.gap}>
-        <DataTable
-          columns={columns}
-          rows={list.rows}
-          rowKey={(r) => r.id}
-          loading={list.loading}
-          emptyTitle={
-            term
-              ? `Nenhum${config.feminine ? 'a' : ''} ${config.singular} ${config.feminine ? 'encontrada' : 'encontrado'} para “${term}”`
-              : `Nenhum${config.feminine ? 'a' : ''} ${config.singular} ${config.feminine ? 'cadastrada' : 'cadastrado'}`
-          }
-          emptyHint={term ? 'Tente outra palavra ou só parte do nome.' : canWrite && !config.noCreate ? (config.emptyHint ?? `Use “${newLabel}” para começar.`) : undefined}
-          actions={
-            canWrite
-              ? (row) => (
-                  <>
-                    {rowActions?.(row, rowCtx)}
-                    <Button label="Editar" variant="ghost" small onPress={() => openForm(row)} />
-                    {config.noDelete ? null : (
-                      <Button
-                        label="Excluir"
-                        variant="ghost"
-                        small
-                        onPress={() => {
-                          setDeleteError(null);
-                          setDeleting(row);
-                        }}
-                      />
-                    )}
-                  </>
-                )
-              : rowActions
-                ? (row) => rowActions(row, rowCtx)
-                : undefined
-          }
-        />
-        <ListFooter
-          shown={list.rows.length}
-          total={list.total}
-          hasMore={list.hasMore}
-          loadingMore={list.loadingMore}
-          onLoadMore={list.loadMore}
-          noun={config.search.plural}
-        />
-      </View>
+    <Page
+      title={config.title}
+      subtitle={config.subtitle}
+      scroll={source.scroll}
+      actions={
+        <>
+          {headerActions?.(rowCtx)}
+          {canWrite && !config.noCreate ? <Button label={`+ ${newLabel}`} onPress={() => openForm('new')} /> : null}
+        </>
+      }
+    >
+      <SearchTable
+        source={source}
+        placeholder={config.search.placeholder}
+        noun={config.search.plural}
+        messages={<Messages info={!canWrite ? readOnlyNote : null} success={notice} error={loadError} />}
+        columns={columns}
+        rowKey={(r) => r.id}
+        emptyTitle={`Nenhum${config.feminine ? 'a' : ''} ${config.singular} ${config.feminine ? 'cadastrada' : 'cadastrado'}`}
+        emptyHint={canWrite && !config.noCreate ? (config.emptyHint ?? `Use “${newLabel}” para começar.`) : undefined}
+        actions={
+          canWrite
+            ? (row) => (
+                <>
+                  {rowActions?.(row, rowCtx)}
+                  <Button label="Editar" variant="ghost" small onPress={() => openForm(row)} />
+                  {config.noDelete ? null : (
+                    <Button
+                      label="Excluir"
+                      variant="ghost"
+                      small
+                      onPress={() => {
+                        setDeleteError(null);
+                        setDeleting(row);
+                      }}
+                    />
+                  )}
+                </>
+              )
+            : rowActions
+              ? (row) => rowActions(row, rowCtx)
+              : undefined
+        }
+      />
 
       <Dialog
         visible={editing !== null}
@@ -440,18 +402,8 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
         onConfirm={confirmDelete}
         onCancel={() => setDeleting(null)}
       />
-    </ScrollView>
+    </Page>
   );
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.xl, maxWidth: 1200, width: '100%', alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap', marginBottom: space.lg },
-  title: { fontSize: font.xxl, fontWeight: '700', color: colors.ink },
-  subtitle: { fontSize: font.md, color: colors.muted, marginTop: 2 },
-  gap: { marginTop: space.md },
-  search: { maxWidth: 520 },
-});

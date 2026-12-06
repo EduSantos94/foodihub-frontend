@@ -1,20 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
-import { formatBRL, fullName } from '@/lib/format';
+import { formatBRL, formatDateTime, fullName, recordLabel } from '@/lib/format';
 import { formatCpf, formatPhone } from '@/lib/masks';
 import { colors, font, radius, space } from '@/lib/theme';
-import { Customer, CustomerOrderSummary, PAYMENT_STATUS_LABEL, Sale, SaleStatus, STATUS_LABEL } from '@/lib/types';
+import { Customer, CustomerOrderSummary, PAYMENT_STATUS_LABEL, PAYMENT_STATUS_TONE, Sale, STATUS_LABEL, STATUS_TONE } from '@/lib/types';
 import { useInfiniteList } from '@/lib/useInfiniteList';
 import { Button } from './ui/Button';
 import { Badge, Banner, EmptyState } from './ui/Feedback';
 import { ListFooter } from './ui/ListFooter';
 import { Dialog } from './ui/Modal';
 
-const STATUS_TONE: Record<SaleStatus, 'success' | 'neutral' | 'warning' | 'danger'> = {
-  pending: 'warning', preparing: 'warning', ready: 'success', delivered: 'neutral', cancelled: 'danger',
-};
-const dateTime = (v: string) => new Date(v).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const dateOnly = (v: string | null) => (v ? new Date(v).toLocaleDateString('pt-BR') : '—');
 const daysSince = (v: string | null) => (v ? Math.floor((Date.now() - new Date(v).getTime()) / 86_400_000) : null);
 
@@ -106,11 +102,11 @@ export function CustomerHistoryDialog({ customerId, onClose, actions }: Props) {
           <View key={s.id} style={styles.order}>
             <View style={styles.orderMain}>
               <Text style={styles.orderTitle}>
-                {s.sale_number || `#${s.id.slice(0, 8)}`}
+                {recordLabel(s)}
                 {s.integration?.origin === 'aiqfome' ? <Text style={styles.muted}> · aiqfome</Text> : null}
               </Text>
               <Text style={styles.muted}>
-                {dateTime(s.sale_date)}
+                {formatDateTime(s.sale_date)}
                 {(s.items ?? []).length ? ` · ${(s.items ?? []).map((i) => `${i.quantity}× ${i.product_name}`).join(', ')}` : ''}
               </Text>
             </View>
@@ -119,7 +115,7 @@ export function CustomerHistoryDialog({ customerId, onClose, actions }: Props) {
               <View style={styles.badges}>
                 <Badge label={STATUS_LABEL[s.status]} tone={STATUS_TONE[s.status]} />
                 {s.status !== 'cancelled' ? (
-                  <Badge label={PAYMENT_STATUS_LABEL[s.payment_status]} tone={s.payment_status === 'paid' ? 'success' : 'warning'} />
+                  <Badge label={PAYMENT_STATUS_LABEL[s.payment_status]} tone={PAYMENT_STATUS_TONE[s.payment_status]} />
                 ) : null}
               </View>
             </View>

@@ -38,9 +38,10 @@ Docker image has to be rebuilt to change it. The `VITE_FOODIHUB_API_URL` in `doc
   font and spacing tokens. `lib/format.ts` covers money and number parsing and formatting.
 - `lib/masks.ts` holds the input masks and validation (`phone`, `cnpj` with alphanumeric support, `cpf`, `cep`, `uf`, `date`,
   `decimal`, `integer`). They mirror the backend's `utils/brazil.ts`. Values go to the API with only digits/alphanumerics.
-- `components/ui/` provides the primitives: `Button`, `TextField`/`SelectField`/`SwitchField`, `Dialog`/`ConfirmDialog`,
-  `DataTable` (becomes cards below 700px), `ListFooter`/`LinkText`, `Banner`/badges, and `Cell` (`Primary`/`Secondary`/`Plain`).
-- `lib/useInfiniteList.ts` loads a list endpoint 10 at a time (`useInfiniteList`, `useScrollToLoad`, `useDebounced`).
+- `components/ui/` provides the primitives: `Page` (frame of every screen), `SearchTable` (search + table + load more),
+  `Button`, `TextField`/`SelectField`/`SwitchField`, `Dialog`/`ConfirmDialog`, `DataTable` (becomes cards below 700px),
+  `ListFooter`/`LinkText`, `Banner`/`Messages`/badges, and `Cell` (`Primary`/`Secondary`/`Plain`).
+- `lib/useInfiniteList.ts` loads a list endpoint 10 at a time (`useSearchList`, `useInfiniteList`, `useDebounced`).
 - `components/ResourcePage.tsx` is a **config-driven CRUD page**. Most simple screens (`suppliers`, `supplies`,
   `categories`, `products`, `customers`, `users`, `stores`) are just a `ResourceConfig` (columns + fields + endpoint).
   Extend it through `rowActions`, `headerActions`, `remote` select options, `lookups`, `noCreate`/`noDelete`.
@@ -51,8 +52,9 @@ Docker image has to be rebuilt to change it. The `VITE_FOODIHUB_API_URL` in `doc
 
 ## Conventions
 
-- **Screens follow one standard:** every list has a search field and loads 10 at a time as the page scrolls. Read
-  `docs/SCREENS.md` before creating or changing a screen, list, picker or the list endpoint behind it.
+- **Screens are built from shared pieces** (`Page`, `SearchTable`, `SearchPicker`, status tones, formatters): every list
+  has a search field and loads 10 at a time. Read `docs/SCREENS.md` before creating or changing a screen, list, picker
+  or the list endpoint behind it, and extend a piece rather than copying its code or styles into a screen.
 - All user-facing text is **Brazilian Portuguese** (dates DD/MM/AAAA, R$). Identifiers and comments are in English.
 - Use the `@/` path alias (e.g. `@/lib/api`). Style with `StyleSheet.create` and tokens from `lib/theme.ts`, not ad hoc colors.
 - Prefer adding a `ResourceConfig` (or extending `ResourcePage`) over writing a new CRUD screen.

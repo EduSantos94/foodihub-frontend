@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, errorMessage } from '@/lib/api';
 import { formatPhone, MASKS, unmask } from '@/lib/masks';
@@ -8,6 +8,7 @@ import { ROLE_LABEL, StoreUser } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Feedback';
 import { TextField } from '@/components/ui/Inputs';
+import { Page } from '@/components/ui/Page';
 
 const MIN_PASSWORD = 8;
 
@@ -82,9 +83,7 @@ export default function ProfileScreen() {
   };
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Text style={styles.title} accessibilityRole="header">Meu perfil</Text>
-      <Text style={styles.subtitle}>{profile ? `${profile.email} · ${ROLE_LABEL[profile.role] ?? profile.role}` : ' '}</Text>
+    <Page title="Meu perfil" subtitle={profile ? `${profile.email} · ${ROLE_LABEL[profile.role] ?? profile.role}` : ' '}>
 
       {loading ? <ActivityIndicator color={colors.primary} /> : null}
       {loadError ? <Banner message={loadError} /> : null}
@@ -110,15 +109,11 @@ export default function ProfileScreen() {
           </View>
         </View>
       ) : null}
-    </ScrollView>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.xl, paddingBottom: space.xxl * 2 },
-  title: { fontSize: font.xxl, fontWeight: '800', color: colors.ink },
-  subtitle: { fontSize: font.md, color: colors.muted, marginTop: space.xs, marginBottom: space.xl },
   cols: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xl, alignItems: 'flex-start' },
   card: { flexGrow: 1, flexBasis: 340, maxWidth: 520, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.lg },
   cardTitle: { fontSize: font.lg, fontWeight: '700', color: colors.ink, marginBottom: space.md },

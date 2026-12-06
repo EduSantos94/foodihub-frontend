@@ -1,76 +1,84 @@
 # Padrão de telas
 
-Toda tela de lista do FoodiHub funciona do mesmo jeito. Siga este guia ao criar ou alterar uma tela; o
-`frontend-reviewer` confere cada item da [checklist](#checklist).
+Toda tela do FoodiHub é montada com as mesmas peças. Siga este guia ao criar ou alterar uma tela; o
+`frontend-reviewer` confere cada item da [checklist](#checklist). Se uma peça não atende, estenda a peça (uma prop
+nova e opcional) em vez de copiar código ou estilo para a tela.
 
-## A lista padrão
+## As peças
 
-- **Busca no topo.** O campo é `TextField label="Buscar"`, com um placeholder que diz o que é buscado (por exemplo
-  "Nome, telefone ou e-mail"). O texto passa por `useDebounced` e é enviado à API como `?search=`.
-- **Rolagem infinita de 10 em 10.** O próximo bloco carrega perto do fim da página. Abaixo da tabela fica o `ListFooter`,
-  com "12 de 40 fornecedores" e o botão "Carregar mais" como reserva. Não há páginas numeradas: o `DataTable` não tem
-  paginação.
-- **Estados.** Mostre o carregamento (`loading` do `DataTable`), o vazio com dica e o erro em `Banner` com
-  "Tentar novamente". Se a busca não acha nada, o texto diz isso: "Nenhum fornecedor encontrado para “x”".
-- **Depois de uma ação na lista:**
-  - criar ou importar chama `list.reset()`, que volta ao topo;
-  - editar, excluir ou mudar status chama `list.refresh()`, que recarrega o que já está na tela e mantém a rolagem.
-- **Nomes de outros registros vêm da API.** A resposta da lista traz o nome junto (`customer_name`, `supplier_name`).
-  Montar um mapa id → nome a partir da primeira página de outro endpoint esconde nomes quando há mais de 100 registros.
-- **Registro relacionado é link.** Um nome que tem cadastro próprio usa `LinkText` e abre o detalhe dele, como o
-  cliente na tela de Vendas, que abre o `CustomerHistoryDialog`.
+| Peça | Onde | Para quê |
+|---|---|---|
+| `Page` | `components/ui/Page.tsx` | A moldura de toda tela: rolagem, título, subtítulo e botões do cabeçalho. `fullWidth` só no PDV. |
+| `useSearchList` | `lib/useInfiniteList.ts` | Busca (enviada como `?search=`), filtros extras e carregamento de 10 em 10 ao rolar. |
+| `SearchTable` | `components/ui/SearchTable.tsx` | A lista inteira: campo "Buscar", filtros, erro com "Tentar novamente", tabela, vazio e o rodapé "12 de 40". |
+| `ResourcePage` | `components/ResourcePage.tsx` | CRUD por configuração, já montado com `Page` + `SearchTable`. |
+| `Messages` | `components/ui/Feedback.tsx` | Os avisos de sucesso, erro e informação acima do conteúdo. |
+| `SearchPicker` / `CustomerPicker` | `components/` | Escolher um registro buscando na API enquanto a pessoa digita. |
+| `LinkText` | `components/ui/ListFooter.tsx` | Nome que abre o cadastro de outro registro. |
+| `*_TONE`, `*_LABEL` | `lib/types.ts` | Texto e cor de cada status (`<Badge label={STATUS_LABEL[s]} tone={STATUS_TONE[s]} />`). |
+| `formatBRL`, `formatDate`, `formatDateTime`, `recordLabel` | `lib/format.ts` | Dinheiro, data, data e hora, e o nome de uma venda ou compra ("V-12" ou "#3fa2…"). |
+
+Cores, fontes e espaços vêm de `lib/theme.ts`. O `StyleSheet` de uma tela guarda só o que é dela (o card de um
+relatório, o carrinho do PDV); moldura, cabeçalho, busca e avisos já estão nas peças.
 
 ## Como montar
 
-**CRUD simples: um `ResourceConfig`** (`components/ResourcePage.tsx`). `search: { placeholder, plural }` é
-obrigatório, e o `ResourcePage` cuida do resto: busca, rolagem, rodapé e recarregar. Modelo: `app/(app)/suppliers.tsx`.
-Telas que recebem uma busca de fora (um link com `?q=`) passam `initialSearch`, como em `app/(app)/customers.tsx`.
+**CRUD simples: um `ResourceConfig`.** `search: { placeholder, plural }` é obrigatório, e o `ResourcePage` cuida do
+resto. Modelo: `app/(app)/suppliers.tsx`. Uma busca vinda de fora (link com `?q=`) entra por `initialSearch`, como em
+`app/(app)/customers.tsx`.
 
-**Tela escrita à mão** (com fluxo próprio, como `sales.tsx` e `purchases.tsx`):
+**Tela escrita à mão** (com fluxo próprio). Modelo: `app/(app)/purchases.tsx`.
 
 ```tsx
-const [search, setSearch] = useState('');
-const term = useDebounced(search.trim());
-const params = useMemo(() => ({ status: status || undefined, search: term || undefined }), [status, term]);
-const list = useInfiniteList<Purchase>('/api/purchases', params, { fallbackError: 'Não foi possível carregar as compras.' });
-const scroll = useScrollToLoad(list);
+const source = useSearchList<Sale>('/api/sales', { filters: { status: status || undefined }, fallbackError: 'Não foi possível carregar as vendas.' });
 
-<ScrollView style={styles.page} contentContainerStyle={styles.content} {...scroll}>
-  <TextField label="Buscar" placeholder="Fornecedor, insumo, nº da compra ou nota" value={search} onChangeText={setSearch} />
-  <DataTable rows={list.rows} loading={list.loading} ... />
-  <ListFooter shown={list.rows.length} total={list.total} hasMore={list.hasMore}
-              loadingMore={list.loadingMore} onLoadMore={list.loadMore} noun="compras" />
-</ScrollView>
+<Page title="Vendas" subtitle="Acompanhe pedidos, pagamentos e entregas." scroll={source.scroll} actions={<Button label="+ Nova venda" … />}>
+  <SearchTable
+    source={source}
+    placeholder="Cliente, nº da venda ou do pedido aiqfome"
+    noun="vendas"
+    filters={<SelectField label="Status" … />}
+    messages={<Messages success={notice} error={error} />}
+    columns={…}
+    rowKey={(s) => s.id}
+    emptyTitle="Nenhuma venda registrada"
+    emptyHint="Use “Nova venda” para registrar a primeira."
+    actions={(s) => …}
+  />
+</Page>
 ```
 
-Filtros extras, como o status das vendas, entram em `params`. Mudar `params` recomeça a lista do primeiro bloco.
-`list.extra` traz os campos da resposta além de `data` e `pagination`, como o `summary` do histórico do cliente.
+- Mudar um filtro ou a busca recomeça a lista do topo.
+- Depois de criar ou importar, chame `source.list.reset()`, que volta ao topo. Depois de editar, excluir ou mudar
+  status, chame `source.list.refresh()`, que recarrega o que está na tela e mantém a rolagem.
+- `source.list.extra` traz os campos da resposta além de `data` e `pagination`, como o `summary` do histórico do cliente.
 
-**Lista dentro de um diálogo** (o histórico do cliente): `useInfiniteList` mais `ListFooter`, sem `useScrollToLoad`.
-O diálogo rola por conta própria, então o botão "Carregar mais" é quem carrega.
+**Tela sem lista** (perfil, loja, relatórios): só a `Page`, com `Messages` para os avisos.
 
-**Seletor com muitos registros** (escolher um cliente ou um produto): busque na API enquanto a pessoa digita
-(`?search=&limit=8`). Use o `SearchPicker` (`components/SearchPicker.tsx`), como no seletor de produto do diálogo "Itens"; para
-cliente já existe o `CustomerPicker`, usado no PDV. A grade de
-produtos do PDV também busca na API e avisa quando há mais produtos do que os mostrados. `listPage(endpoint, 1, 100)` só vale para listas que
-continuam pequenas, como categorias ou unidades.
+**Lista dentro de um diálogo** (o histórico do cliente): `useInfiniteList` mais `ListFooter`. O diálogo rola por
+conta própria, então o botão "Carregar mais" é quem carrega.
+
+**Escolher um registro** (cliente, produto, fornecedor): `SearchPicker`, ou o `CustomerPicker` para cliente. Ele busca
+na API, então qualquer registro aparece, por maior que seja a lista. `listPage(endpoint, 1, 100)` só vale para listas
+que continuam pequenas, como categorias.
 
 ## O que o backend precisa
 
 O endpoint da lista aceita `?search=` com o helper `applySearch` (`../backend/src/utils/search.ts`): cada palavra
 precisa aparecer em alguma das colunas, sem diferença de acentos ou maiúsculas, e telefone e CNPJ também batem pelos
-dígitos. A ordenação termina no `id`, para a rolagem não repetir nem pular registros com a mesma data. Um teste em
+dígitos. A ordenação termina no `id`, para a rolagem não repetir nem pular registros com a mesma data. A lista traz o
+nome dos registros relacionados (`customer_name`, `supplier_name`). Um teste em
 `../backend/src/__integration__/lists.int.test.ts` cobre a busca nova.
 
 ## Checklist
 
-Uma tela de lista está pronta quando:
+Uma tela está pronta quando:
 
-1. Tem o campo "Buscar" no topo, com placeholder do que é buscado, e o endpoint aceita `search`.
-2. Carrega com `useInfiniteList` (ou `ResourcePage`) e mostra o `ListFooter`.
-3. Criar chama `reset`, e editar ou excluir chama `refresh`.
-4. Nomes de registros relacionados vêm na resposta da lista, nunca de um mapa da primeira página de outro endpoint.
-5. Nomes com cadastro próprio são `LinkText` e abrem o detalhe.
-6. Seletores de listas que crescem buscam na API.
-7. Loading, vazio (com e sem busca) e erro aparecem em português.
-8. A tela funciona abaixo de 700px, onde a tabela vira cards.
+1. Usa a `Page`, e uma lista usa `SearchTable` (ou `ResourcePage`) com placeholder do que é buscado; o endpoint aceita `search`.
+2. Criar chama `reset`, e editar ou excluir chama `refresh`.
+3. Nomes de registros relacionados vêm na resposta da lista, nunca de um mapa da primeira página de outro endpoint.
+4. Nomes com cadastro próprio são `LinkText` e abrem o detalhe.
+5. Escolher um registro de uma lista que cresce usa `SearchPicker`.
+6. Status usam os `*_LABEL` e `*_TONE` de `lib/types.ts`, e datas e valores usam `lib/format.ts`.
+7. O `StyleSheet` da tela não repete moldura, cabeçalho, busca ou avisos, e usa os tokens de `lib/theme.ts`.
+8. Loading, vazio e erro aparecem em português, e a tela funciona abaixo de 700px, onde a tabela vira cards.

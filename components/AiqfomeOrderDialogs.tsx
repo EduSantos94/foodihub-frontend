@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
 import { SearchPicker } from './SearchPicker';
-import { useDebounced } from '@/lib/useInfiniteList';
-import { formatBRL, fullName, parseDecimal, toInputNumber } from '@/lib/format';
+import { CustomerPicker } from './CustomerPicker';
+import { formatBRL, parseDecimal, toInputNumber } from '@/lib/format';
 import { MASKS, unmask } from '@/lib/masks';
 import { colors, font, radius, space } from '@/lib/theme';
 import { Customer, PAYMENT_LABEL, PaymentMethod, Product, Sale } from '@/lib/types';
@@ -325,9 +325,7 @@ export function AiqfomeItemsDialog({ sale, onClose, onSaved }: Props) {
 
 export function AiqfomeCustomerDialog({ sale, onClose, onSaved }: Props) {
   const [mode, setMode] = useState<'link' | 'new'>('link');
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [search, setSearch] = useState('');
-  const [chosen, setChosen] = useState('');
+  const [chosen, setChosen] = useState<Customer | null>(null);
   const [form, setForm] = useState({ first_name: '', last_name: '', phone: '', email: '' });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -336,26 +334,11 @@ export function AiqfomeCustomerDialog({ sale, onClose, onSaved }: Props) {
     if (!sale) return;
     const fromFile = String(sale.integration?.origin_data?.customer_name ?? '').trim();
     setMode('link');
-    setSearch(fromFile);
-    setChosen(sale.customer_id ?? '');
+    // the list brings only the linked customer's name; that is enough to show who is linked
+    setChosen(sale.customer_id ? { id: sale.customer_id, first_name: sale.customer_name || 'Cliente vinculado', active: true } : null);
     setForm({ first_name: fromFile, last_name: '', phone: '', email: '' });
     setError(null);
   }, [sale]);
-
-  // the search runs in the API, so every customer of the store can be found (not just the first page)
-  const term = useDebounced(search.trim(), 300);
-  useEffect(() => {
-    if (!sale) return;
-    let cancelled = false;
-    api
-      .get('/api/customers', { params: { page: 1, limit: 8, search: term || undefined } })
-      .then((r) => !cancelled && setCustomers((r.data.data ?? []).filter((c: Customer) => c.active || c.id === sale.customer_id)))
-      .catch((e) => !cancelled && setError(errorMessage(e, 'Não foi possível carregar os clientes.')));
-    return () => {
-      cancelled = true;
-    };
-  }, [sale, term]);
-  const found = customers;
 
   const link = async (customerId: string | null, message: string) => {
     if (!sale) return;
@@ -375,7 +358,7 @@ export function AiqfomeCustomerDialog({ sale, onClose, onSaved }: Props) {
     setSaving(true);
     try {
       if (mode === 'link') {
-        await link(chosen, `Pedido ${label(sale)} vinculado ao cliente.`);
+        await link(chosen!.id, `Pedido ${label(sale)} vinculado ao cliente.`);
       } else {
         const body: Record<string, string> = { first_name: form.first_name.trim() };
         if (form.last_name.trim()) body.last_name = form.last_name.trim();
@@ -428,22 +411,12 @@ export function AiqfomeCustomerDialog({ sale, onClose, onSaved }: Props) {
       </View>
 
       {mode === 'link' ? (
-        <>
-          <TextField label="Buscar por nome ou telefone" value={search} onChangeText={setSearch} autoComplete="off" />
-          {found.length === 0 ? <Text style={styles.muted}>Nenhum cliente encontrado. Use “Cadastrar novo”.</Text> : null}
-          {found.map((c) => (
-            <Pressable
-              key={c.id}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: chosen === c.id }}
-              onPress={() => setChosen(c.id)}
-              style={[styles.option, chosen === c.id && styles.optionOn]}
-            >
-              <Text style={styles.itemName}>{fullName(c)}</Text>
-              {c.phone ? <Text style={styles.muted}>{MASKS.phone.format(c.phone)}</Text> : null}
-            </Pressable>
-          ))}
-        </>
+        <CustomerPicker
+          value={chosen}
+          onChange={setChosen}
+          initialSearch={fromFile.trim()}
+          help="Não achou? Use “Cadastrar novo”."
+        />
       ) : (
         <>
           <View style={styles.row}>
@@ -477,6 +450,4 @@ const styles = StyleSheet.create({
   qty: { minWidth: 28, textAlign: 'center', fontSize: font.md, color: colors.ink },
   price: { minWidth: 90, textAlign: 'right', fontSize: font.md, color: colors.ink },
   pct: { width: 90 },
-  option: { padding: space.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, marginTop: space.xs },
-  optionOn: { borderColor: colors.primary, backgroundColor: colors.bg },
 });

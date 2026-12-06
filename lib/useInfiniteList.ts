@@ -202,3 +202,31 @@ export function useDebounced<T>(value: T, ms = 350): T {
   }, [value, ms]);
   return v;
 }
+
+export interface SearchList<T> {
+  search: string;
+  setSearch: (text: string) => void;
+  /** The debounced, trimmed search actually sent to the API */
+  term: string;
+  list: InfiniteList<T>;
+  /** Spread on the page's ScrollView (`<Page scroll={...}>`) */
+  scroll: ReturnType<typeof useScrollToLoad>;
+}
+
+/**
+ * The standard list of a screen: a search field (sent as `?search=`), extra `filters` (e.g. status) and pages of 10
+ * that load as the page scrolls. Changing the search or a filter starts again from the top.
+ */
+export function useSearchList<T extends { id: string }>(
+  endpoint: string,
+  { filters = {}, initialSearch = '', fallbackError }: { filters?: Record<string, unknown>; initialSearch?: string; fallbackError?: string } = {}
+): SearchList<T> {
+  const [search, setSearch] = useState(initialSearch);
+  // a new initial search (e.g. ?q= from a link of another screen) replaces what is typed
+  useEffect(() => setSearch(initialSearch), [initialSearch]);
+  const term = useDebounced(search.trim());
+  const params = { ...filters, search: term || undefined };
+  const list = useInfiniteList<T>(endpoint, params, { fallbackError });
+  const scroll = useScrollToLoad(list);
+  return { search, setSearch, term, list, scroll };
+}

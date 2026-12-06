@@ -1,20 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, errorMessage, listPage } from '@/lib/api';
-import { useDebounced, useInfiniteList, useScrollToLoad } from '@/lib/useInfiniteList';
-import { formatBRL, formatDate, formatNumber, parseDateBR, parseDecimal, todayBR } from '@/lib/format';
+import { useSearchList } from '@/lib/useInfiniteList';
+import { formatBRL, formatDate, formatNumber, parseDateBR, parseDecimal, recordLabel as purchaseLabel, todayBR } from '@/lib/format';
 import { colors, font, radius, space } from '@/lib/theme';
 import {
-  Purchase, PURCHASE_PAYMENT_LABEL, PURCHASE_PAYMENT_STATUS_LABEL, PurchasePaymentMethod, PurchasePaymentStatus, Supplier, Supply,
+  Purchase, PURCHASE_PAYMENT_LABEL, PURCHASE_PAYMENT_STATUS_LABEL, PURCHASE_PAYMENT_STATUS_TONE, PurchasePaymentMethod, Supplier, Supply,
 } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
-import { DataTable } from '@/components/ui/DataTable';
-import { Badge, Banner } from '@/components/ui/Feedback';
+import { Badge, Banner, Messages } from '@/components/ui/Feedback';
 import { Plain, Primary, Secondary } from '@/components/ui/Cell';
 import { SelectField, SwitchField, TextField } from '@/components/ui/Inputs';
 import { ConfirmDialog, Dialog } from '@/components/ui/Modal';
-import { ListFooter } from '@/components/ui/ListFooter';
+import { Page } from '@/components/ui/Page';
+import { SearchTable } from '@/components/ui/SearchTable';
 
 interface Line {
   supply_id: string;
@@ -29,21 +29,14 @@ const lineTotal = (l: Line) => {
   const p = parseDecimal(l.unit_price);
   return Number.isFinite(q) && Number.isFinite(p) ? q * p : 0;
 };
-const STATUS_TONE: Record<PurchasePaymentStatus, 'success' | 'neutral' | 'warning' | 'danger'> = {
-  pending: 'warning', partial: 'warning', paid: 'success', cancelled: 'danger',
-};
 const METHOD_OPTIONS = Object.entries(PURCHASE_PAYMENT_LABEL).map(([value, label]) => ({ value, label }));
-const purchaseLabel = (p: Purchase) => p.purchase_number || `#${p.id.slice(0, 8)}`;
 
 export default function PurchasesScreen() {
   const { user } = useAuth();
   const canDelete = user?.role === 'admin' || user?.role === 'manager';
 
-  const [search, setSearch] = useState('');
-  const term = useDebounced(search.trim());
-  const params = useMemo(() => ({ search: term || undefined }), [term]);
-  const list = useInfiniteList<Purchase>('/api/purchases', params, { fallbackError: 'Não foi possível carregar as compras.' });
-  const scroll = useScrollToLoad(list);
+  const source = useSearchList<Purchase>('/api/purchases', { fallbackError: 'Não foi possível carregar as compras.' });
+  const { list } = source;
   // options of the "new purchase" form
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [supplies, setSupplies] = useState<Supply[]>([]);
@@ -184,23 +177,17 @@ export default function PurchasesScreen() {
   const supplyOptions = supplies.map((s) => ({ value: s.id, label: `${s.name} (${s.unit_measure})` }));
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content} {...scroll}>
-      <View style={styles.header}>
-        <View style={{ flex: 1, minWidth: 220 }}>
-          <Text style={styles.title} accessibilityRole="header">Compras</Text>
-          <Text style={styles.subtitle}>Compras de insumos dos fornecedores. Ao registrar, o estoque dos insumos aumenta.</Text>
-        </View>
-        <Button label="+ Nova compra" onPress={openForm} />
-      </View>
-
-      <View style={styles.search}>
-        <TextField label="Buscar" placeholder="Fornecedor, insumo, nº da compra ou nota" value={search} onChangeText={setSearch} />
-      </View>
-
-      {notice ? <View style={styles.gap}><Banner tone="success" message={notice} /></View> : null}
-      {error || list.error ? <View style={styles.gap}><Banner message={(error ?? list.error)!} /></View> : null}
-
-      <DataTable
+    <Page
+      title="Compras"
+      subtitle="Compras de insumos dos fornecedores. Ao registrar, o estoque dos insumos aumenta."
+      scroll={source.scroll}
+      actions={<Button label="+ Nova compra" onPress={openForm} />}
+    >
+      <SearchTable
+        source={source}
+        placeholder="Fornecedor, insumo, nº da compra ou nota"
+        noun="compras"
+        messages={<Messages success={notice} error={error} />}
         columns={[
           {
             key: 'purchase',
@@ -229,17 +216,15 @@ export default function PurchasesScreen() {
             width: 150,
             render: (p: Purchase) => (
               <>
-                <Badge label={PURCHASE_PAYMENT_STATUS_LABEL[p.payment_status]} tone={STATUS_TONE[p.payment_status]} />
+                <Badge label={PURCHASE_PAYMENT_STATUS_LABEL[p.payment_status]} tone={PURCHASE_PAYMENT_STATUS_TONE[p.payment_status]} />
                 <Secondary>{p.payment_method ? PURCHASE_PAYMENT_LABEL[p.payment_method] : undefined}</Secondary>
               </>
             ),
           },
         ]}
-        rows={list.rows}
         rowKey={(p) => p.id}
-        loading={list.loading}
-        emptyTitle={term ? `Nenhuma compra encontrada para “${term}”` : 'Nenhuma compra registrada'}
-        emptyHint={term ? 'Tente outra palavra ou só parte do nome.' : 'Use “Nova compra” para lançar a primeira.'}
+        emptyTitle="Nenhuma compra registrada"
+        emptyHint="Use “Nova compra” para lançar a primeira."
         actions={(p) => (
           <>
             <Button label="Detalhes" variant="ghost" small onPress={() => setDetail(p)} />
@@ -250,7 +235,6 @@ export default function PurchasesScreen() {
           </>
         )}
       />
-      <ListFooter shown={list.rows.length} total={list.total} hasMore={list.hasMore} loadingMore={list.loadingMore} onLoadMore={list.loadMore} noun="compras" />
 
       <Dialog
         visible={open}
@@ -348,18 +332,11 @@ export default function PurchasesScreen() {
         onConfirm={confirmDelete}
         onCancel={() => setDeleting(null)}
       />
-    </ScrollView>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.xl, paddingBottom: space.xxl * 2 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap', marginBottom: space.lg },
-  title: { fontSize: font.xxl, fontWeight: '800', color: colors.ink },
-  subtitle: { fontSize: font.md, color: colors.muted, marginTop: space.xs },
-  gap: { marginBottom: space.lg },
-  search: { maxWidth: 520 },
   section: { fontSize: font.lg, fontWeight: '700', color: colors.ink, marginBottom: space.sm },
   lineBox: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: space.md, marginBottom: space.md },
   lineFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

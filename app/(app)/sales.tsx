@@ -1,37 +1,34 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, errorMessage } from '@/lib/api';
-import { formatBRL, fullName } from '@/lib/format';
-import { useDebounced, useInfiniteList, useScrollToLoad } from '@/lib/useInfiniteList';
+import { formatBRL, formatDateTime, fullName, recordLabel as saleLabel } from '@/lib/format';
+import { useSearchList } from '@/lib/useInfiniteList';
 import { colors, font, space } from '@/lib/theme';
 import {
-  DELIVERY_LABEL, Integration, PAYMENT_LABEL, PAYMENT_STATUS_LABEL, Sale, SaleStatus, STATUS_LABEL,
+  DELIVERY_LABEL, Integration, PAYMENT_LABEL, PAYMENT_STATUS_LABEL, PAYMENT_STATUS_TONE, Sale, SaleStatus, STATUS_LABEL, STATUS_TONE,
 } from '@/lib/types';
 import { AIQFOME_IMPORT } from '@/components/AiqfomeImport';
 import { AiqfomeCustomerDialog, AiqfomeEditDialog, AiqfomeItemsDialog } from '@/components/AiqfomeOrderDialogs';
 import { CustomerHistoryDialog } from '@/components/CustomerHistoryDialog';
 import { ImportDialog } from '@/components/ImportDialog';
 import { Button } from '@/components/ui/Button';
-import { DataTable } from '@/components/ui/DataTable';
-import { Badge, Banner } from '@/components/ui/Feedback';
+import { Badge, Messages } from '@/components/ui/Feedback';
 import { Plain, Primary, Secondary } from '@/components/ui/Cell';
-import { SelectField, TextField } from '@/components/ui/Inputs';
-import { LinkText, ListFooter } from '@/components/ui/ListFooter';
+import { SelectField } from '@/components/ui/Inputs';
+import { LinkText } from '@/components/ui/ListFooter';
 import { ConfirmDialog, Dialog } from '@/components/ui/Modal';
+import { Page } from '@/components/ui/Page';
+import { SearchTable } from '@/components/ui/SearchTable';
 
 const NEXT: Partial<Record<SaleStatus, { status: SaleStatus; label: string }>> = {
   pending: { status: 'preparing', label: 'Preparar' },
   preparing: { status: 'ready', label: 'Pronto' },
   ready: { status: 'delivered', label: 'Entregar' },
 };
-const STATUS_TONE: Record<SaleStatus, 'success' | 'neutral' | 'warning' | 'danger'> = {
-  pending: 'warning', preparing: 'warning', ready: 'success', delivered: 'neutral', cancelled: 'danger',
-};
 const FILTER = [{ value: '', label: 'Todos os status' }, ...Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))];
 
-const saleLabel = (s: Sale) => s.sale_number || `#${s.id.slice(0, 8)}`;
 const fromAiqfome = (s: Sale) => s.integration?.origin === 'aiqfome';
 const percent = (v: number | null) => (v === null ? '' : ` (${String(v).replace('.', ',')}%)`);
 
@@ -41,11 +38,8 @@ export default function SalesScreen() {
   const canCancel = user?.role === 'admin' || user?.role === 'manager';
 
   const [status, setStatus] = useState('');
-  const [search, setSearch] = useState('');
-  const term = useDebounced(search.trim());
-  const params = useMemo(() => ({ status: status || undefined, search: term || undefined }), [status, term]);
-  const list = useInfiniteList<Sale>('/api/sales', params, { fallbackError: 'Não foi possível carregar as vendas.' });
-  const scroll = useScrollToLoad(list);
+  const source = useSearchList<Sale>('/api/sales', { filters: { status: status || undefined }, fallbackError: 'Não foi possível carregar as vendas.' });
+  const { list } = source;
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -115,29 +109,27 @@ export default function SalesScreen() {
   };
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content} {...scroll}>
-      <View style={styles.header}>
-        <View style={{ flex: 1, minWidth: 220 }}>
-          <Text style={styles.title} accessibilityRole="header">Vendas</Text>
-          <Text style={styles.subtitle}>Acompanhe pedidos, pagamentos e entregas.</Text>
-        </View>
-        {canCancel && aiqfomeActive ? <Button label="Importar pedidos do aiqfome" variant="secondary" onPress={() => setImporting(true)} /> : null}
-        <Button label="+ Nova venda" onPress={() => router.push('/pdv' as any)} />
-      </View>
-
-      <View style={styles.filters}>
-        <View style={styles.search}>
-          <TextField label="Buscar" placeholder="Cliente, nº da venda ou do pedido aiqfome" value={search} onChangeText={setSearch} />
-        </View>
-        <View style={styles.status}>
-          <SelectField label="Status" value={status} onChange={setStatus} options={FILTER} />
-        </View>
-      </View>
-
-      {notice ? <View style={styles.gap}><Banner tone="success" message={notice} /></View> : null}
-      {error || list.error ? <View style={styles.gap}><Banner message={(error ?? list.error)!} /></View> : null}
-
-      <DataTable
+    <Page
+      title="Vendas"
+      subtitle="Acompanhe pedidos, pagamentos e entregas."
+      scroll={source.scroll}
+      actions={
+        <>
+          {canCancel && aiqfomeActive ? <Button label="Importar pedidos do aiqfome" variant="secondary" onPress={() => setImporting(true)} /> : null}
+          <Button label="+ Nova venda" onPress={() => router.push('/pdv' as any)} />
+        </>
+      }
+    >
+      <SearchTable
+        source={source}
+        placeholder="Cliente, nº da venda ou do pedido aiqfome"
+        noun="vendas"
+        filters={
+          <View style={styles.status}>
+            <SelectField label="Status" value={status} onChange={setStatus} options={FILTER} />
+          </View>
+        }
+        messages={<Messages success={notice} error={error} />}
         columns={[
           {
             key: 'sale',
@@ -145,7 +137,7 @@ export default function SalesScreen() {
             render: (s: Sale) => (
               <>
                 <Primary>{saleLabel(s)}</Primary>
-                <Secondary>{new Date(s.sale_date).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</Secondary>
+                <Secondary>{formatDateTime(s.sale_date)}</Secondary>
                 {fromAiqfome(s) ? (
                   <View style={styles.badge}>
                     <Badge label={s.integration?.edited_at ? 'aiqfome · corrigido' : 'aiqfome'} tone="neutral" />
@@ -189,17 +181,15 @@ export default function SalesScreen() {
             width: 150,
             render: (s: Sale) => (
               <>
-                <Badge label={PAYMENT_STATUS_LABEL[s.payment_status]} tone={s.payment_status === 'paid' ? 'success' : s.payment_status === 'cancelled' ? 'danger' : 'warning'} />
+                <Badge label={PAYMENT_STATUS_LABEL[s.payment_status]} tone={PAYMENT_STATUS_TONE[s.payment_status]} />
                 <Secondary>{(fromAiqfome(s) && s.integration?.origin_data?.payment_label) || PAYMENT_LABEL[s.payment_method]}</Secondary>
               </>
             ),
           },
         ]}
-        rows={list.rows}
         rowKey={(s) => s.id}
-        loading={list.loading}
-        emptyTitle="Nenhuma venda encontrada"
-        emptyHint={term || status ? 'Tente outra busca ou outro status.' : 'Use “Nova venda” para registrar a primeira.'}
+        emptyTitle={status ? 'Nenhuma venda com este status' : 'Nenhuma venda registrada'}
+        emptyHint={status ? 'Escolha outro status.' : 'Use “Nova venda” para registrar a primeira.'}
         actions={(s) => {
           // aiqfome orders are changed only through their own dialogs (the next import respects a hand correction)
           if (fromAiqfome(s)) {
@@ -228,7 +218,6 @@ export default function SalesScreen() {
           );
         }}
       />
-      <ListFooter shown={list.rows.length} total={list.total} hasMore={list.hasMore} loadingMore={list.loadingMore} onLoadMore={list.loadMore} noun="vendas" />
 
       <Dialog
         visible={detail !== null}
@@ -281,7 +270,7 @@ export default function SalesScreen() {
                 ) : null}
                 <Text style={[styles.muted, { marginTop: space.sm, fontSize: font.sm }]}>
                   {detail.integration.edited_at
-                    ? `Corrigido à mão em ${new Date(detail.integration.edited_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}: novas importações não alteram mais este pedido.`
+                    ? `Corrigido à mão em ${formatDateTime(detail.integration.edited_at)}: novas importações não alteram mais este pedido.`
                     : 'Pedido importado do relatório do aiqfome. Uma nova importação atualiza o status e os valores, até você corrigi-lo à mão.'}
                   {(detail.items ?? []).length > 0 ? ' Os itens foram incluídos à mão e baixaram o estoque.' : ' Sem itens: use “Itens” para incluir os produtos comprados.'}
                 </Text>
@@ -330,19 +319,11 @@ export default function SalesScreen() {
         onConfirm={confirmCancel}
         onCancel={() => setCancelling(null)}
       />
-    </ScrollView>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.xl, paddingBottom: space.xxl * 2 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap', marginBottom: space.lg },
-  title: { fontSize: font.xxl, fontWeight: '800', color: colors.ink },
-  subtitle: { fontSize: font.md, color: colors.muted, marginTop: space.xs },
-  gap: { marginBottom: space.lg },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, alignItems: 'flex-start' },
-  search: { flexGrow: 1, flexBasis: 280, maxWidth: 520 },
   status: { flexBasis: 200, flexGrow: 0, minWidth: 180 },
   itemRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space.xs },
   itemName: { fontSize: font.md, color: colors.ink },

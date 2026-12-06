@@ -19,8 +19,8 @@ You build screens for the FoodiHub frontend (Expo Router, React Native + react-n
 
 - Prefer a `ResourceConfig` over a hand-written CRUD screen. If `ResourcePage` lacks something you need, extend it in a
   generic way (a new optional prop) rather than forking it.
-- Build with `components/ui/` (`Button`, `TextField`/`SelectField`/`SwitchField`, `Dialog`/`ConfirmDialog`, `DataTable`,
-  `Banner`, `Cell`). Use tokens from `lib/theme.ts` and `StyleSheet.create`. No new UI libraries.
+- Build with the shared pieces listed in `docs/SCREENS.md` (`Page`, `SearchTable`, `SearchPicker`, `Messages`, status
+  tones, formatters) and `components/ui/`. When a piece lacks something, give it a new optional prop. Use tokens from `lib/theme.ts` and `StyleSheet.create`. No new UI libraries.
 - Brazilian fields use masks from `lib/masks.ts` (`phone`, `cnpj`, `cpf`, `cep`, `uf`, `date`, `decimal`, `integer`).
   Values go to the API unmasked. Money is formatted with `lib/format.ts`.
 - API calls go through `api` / `listPage` from `lib/api.ts`. Errors are shown with `errorMessage(err)` inside the dialog

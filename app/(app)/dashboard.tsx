@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, listPage } from '@/lib/api';
 import { formatBRL } from '@/lib/format';
 import { ReportOverview } from '@/lib/types';
 import { colors, font, radius, space } from '@/lib/theme';
+import { Page } from '@/components/ui/Page';
 
 interface Card {
   key: string;
@@ -64,11 +65,7 @@ export default function DashboardScreen() {
   }, [canSeeReports]);
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Text style={styles.title} accessibilityRole="header">
-        Olá{user?.first_name ? `, ${user.first_name}` : ''}
-      </Text>
-      <Text style={styles.subtitle}>Comece pelos cadastros: eles alimentam vendas e estoque.</Text>
+    <Page title={`Olá${user?.first_name ? `, ${user.first_name}` : ''}`} subtitle="Comece pelos cadastros: eles alimentam vendas e estoque.">
 
       {report ? (
         <View style={[styles.grid, { marginBottom: space.lg }]}>
@@ -105,15 +102,11 @@ export default function DashboardScreen() {
           </Pressable>
         ))}
       </View>
-    </ScrollView>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.xl, maxWidth: 1200, width: '100%', alignSelf: 'center' },
-  title: { fontSize: font.xxl, fontWeight: '700', color: colors.ink },
-  subtitle: { fontSize: font.md, color: colors.muted, marginTop: 2, marginBottom: space.xl },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
   card: {
     flexGrow: 1,

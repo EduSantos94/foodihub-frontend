@@ -43,6 +43,7 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }) {
 }
 
 const styles = StyleSheet.create({
+  messages: { gap: space.sm, marginBottom: space.lg },
   banner: { padding: space.md, borderRadius: radius.md },
   bannerText: { fontSize: font.md },
   badge: { alignSelf: 'flex-start', paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: 999 },
@@ -51,3 +52,15 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: font.lg, fontWeight: '600', color: colors.ink },
   emptyHint: { fontSize: font.md, color: colors.muted, marginTop: space.xs, textAlign: 'center' },
 });
+
+/** The success / error banners above a screen's content (each shows only when it has text). */
+export function Messages({ success, error, info }: { success?: string | null; error?: string | null; info?: string | null }) {
+  if (!success && !error && !info) return null;
+  return (
+    <View style={styles.messages}>
+      {info ? <Banner tone="info" message={info} /> : null}
+      {success ? <Banner tone="success" message={success} /> : null}
+      {error ? <Banner message={error} /> : null}
+    </View>
+  );
+}

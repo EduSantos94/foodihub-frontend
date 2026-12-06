@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
-import { formatDate } from '@/lib/format';
-import { EVENT_STATUS_LABEL, Integration, Webhook, WEBHOOK_EVENT_LABEL, WebhookEvent, WebhookEventStatus } from '@/lib/types';
+import { formatDateTime } from '@/lib/format';
+import { EVENT_STATUS_LABEL, EVENT_STATUS_TONE, Integration, Webhook, WEBHOOK_EVENT_LABEL, WebhookEvent } from '@/lib/types';
 import { colors, font, space } from '@/lib/theme';
 import { Button } from './ui/Button';
 import { ActiveBadge, Badge, Banner } from './ui/Feedback';
@@ -15,15 +15,6 @@ interface Props {
 }
 
 const CREATABLE_EVENTS = ['order.created', 'order.updated', 'order.cancelled'].map((value) => ({ value, label: WEBHOOK_EVENT_LABEL[value] }));
-const EVENT_TONE: Record<WebhookEventStatus, 'success' | 'neutral' | 'warning' | 'danger'> = {
-  pending: 'warning', sent: 'warning', delivered: 'success', failed: 'danger', skipped: 'neutral',
-};
-
-const time = (iso?: string) => {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? formatDate(iso) : d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-};
 
 /** Webhooks of one integration (add, test, activate, remove) and the delivery log with retry. */
 export function IntegrationWebhooksDialog({ integration, onClose }: Props) {
@@ -134,10 +125,10 @@ export function IntegrationWebhooksDialog({ integration, onClose }: Props) {
           <View style={{ flex: 1, minWidth: 200 }}>
             <Text style={styles.name}>{WEBHOOK_EVENT_LABEL[ev.event_type] ?? ev.event_type}</Text>
             <Text style={styles.sub}>
-              {time(ev.created_at)} · {ev.attempt_count} tentativa(s){ev.response_status ? ` · HTTP ${ev.response_status}` : ''}
+              {formatDateTime(ev.created_at)} · {ev.attempt_count} tentativa(s){ev.response_status ? ` · HTTP ${ev.response_status}` : ''}
             </Text>
           </View>
-          <Badge label={EVENT_STATUS_LABEL[ev.status]} tone={EVENT_TONE[ev.status]} />
+          <Badge label={EVENT_STATUS_LABEL[ev.status]} tone={EVENT_STATUS_TONE[ev.status]} />
           {ev.status === 'failed' || ev.status === 'skipped' ? (
             <Button label="Reenviar" variant="ghost" small disabled={busyId === ev.id} onPress={() => run(ev.id, () => api.post(`${base}/events/${ev.id}/retry`), 'Evento recolocado na fila.')} />
           ) : null}

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, errorMessage } from '@/lib/api';
 import { formatCep, formatPhone, MASKS, unmask } from '@/lib/masks';
@@ -8,6 +8,7 @@ import { Store } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Feedback';
 import { TextField } from '@/components/ui/Inputs';
+import { Page } from '@/components/ui/Page';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 type Form = { name: string; email: string; phone: string; address: string; city: string; state: string; zip_code: string };
@@ -59,9 +60,7 @@ export default function StoreScreen() {
   };
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Text style={styles.title} accessibilityRole="header">Minha loja</Text>
-      <Text style={styles.subtitle}>{store ? `CNPJ ${store.document}` : ' '}</Text>
+    <Page title="Minha loja" subtitle={store ? `CNPJ ${store.document}` : ' '}>
       {loading ? <ActivityIndicator color={colors.primary} /> : null}
       {loadError ? <Banner message={loadError} /> : null}
 
@@ -79,15 +78,11 @@ export default function StoreScreen() {
           {canEdit ? <Button label="Salvar" onPress={save} loading={saving} /> : null}
         </View>
       ) : null}
-    </ScrollView>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.xl, paddingBottom: space.xxl * 2 },
-  title: { fontSize: font.xxl, fontWeight: '800', color: colors.ink },
-  subtitle: { fontSize: font.md, color: colors.muted, marginTop: space.xs, marginBottom: space.xl },
   card: { maxWidth: 560, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.lg },
   gap: { marginBottom: space.md },
 });

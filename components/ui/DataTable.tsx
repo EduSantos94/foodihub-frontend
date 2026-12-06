@@ -12,7 +12,7 @@ export interface Column<T> {
   render: (row: T) => React.ReactNode;
 }
 
-interface Props<T> {
+export interface DataTableProps<T> {
   columns: Column<T>[];
   rows: T[];
   rowKey: (row: T) => string;
@@ -29,7 +29,7 @@ const COMPACT_BREAKPOINT = 700;
  * Table (cards below 700px). It has no pages: lists load 10 at a time with `useInfiniteList` and show a
  * `ListFooter` below the table (see docs/SCREENS.md).
  */
-export function DataTable<T>({ columns, rows, rowKey, loading, emptyTitle, emptyHint, actions }: Props<T>) {
+export function DataTable<T>({ columns, rows, rowKey, loading, emptyTitle, emptyHint, actions }: DataTableProps<T>) {
   const { width: screenWidth } = useWindowDimensions();
   const compact = screenWidth < COMPACT_BREAKPOINT;
   // a right-aligned column followed by a left-aligned one needs some air between them

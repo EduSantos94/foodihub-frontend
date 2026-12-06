@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
 import { useDebounced } from '@/lib/useInfiniteList';
 import { CustomerPicker } from '@/components/CustomerPicker';
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Banner } from '@/components/ui/Feedback';
 import { SelectField, SwitchField, TextField } from '@/components/ui/Inputs';
 import { Dialog } from '@/components/ui/Modal';
+import { Page } from '@/components/ui/Page';
 
 interface CartLine {
   key: string;
@@ -282,11 +283,7 @@ export default function PdvScreen() {
   );
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <Text style={styles.title} accessibilityRole="header">
-        Nova venda
-      </Text>
-      <Text style={styles.subtitle}>Monte o pedido e finalize. O estoque é baixado na hora.</Text>
+    <Page title="Nova venda" subtitle="Monte o pedido e finalize. O estoque é baixado na hora." fullWidth>
 
       {success ? (
         <View style={{ marginBottom: space.lg }}>
@@ -320,15 +317,11 @@ export default function PdvScreen() {
           <Button key={size.id} label={size.name} variant="secondary" onPress={() => addToCart(picking.product, size)} style={{ marginBottom: space.sm }} />
         ))}
       </Dialog>
-    </ScrollView>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.xl, paddingBottom: space.xxl * 2 },
-  title: { fontSize: font.xxl, fontWeight: '800', color: colors.ink },
-  subtitle: { fontSize: font.md, color: colors.muted, marginTop: space.xs, marginBottom: space.xl },
   cols: { flexDirection: 'row', gap: space.xl, alignItems: 'flex-start' },
   catalog: { flex: 1 },
   checkout: { width: 380 },

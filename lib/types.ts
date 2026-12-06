@@ -158,6 +158,13 @@ export const STATUS_LABEL: Record<SaleStatus, string> = {
 };
 export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = { pending: 'A receber', paid: 'Pago', cancelled: 'Cancelado' };
 
+/** Colour of a status badge (`<Badge tone>`); one map per status, shared by every screen */
+export type Tone = 'success' | 'neutral' | 'warning' | 'danger';
+export const STATUS_TONE: Record<SaleStatus, Tone> = {
+  pending: 'warning', preparing: 'warning', ready: 'success', delivered: 'neutral', cancelled: 'danger',
+};
+export const PAYMENT_STATUS_TONE: Record<PaymentStatus, Tone> = { pending: 'warning', paid: 'success', cancelled: 'danger' };
+
 export interface Store {
   id: string;
   name: string;
@@ -205,6 +212,9 @@ export const PURCHASE_PAYMENT_STATUS_LABEL: Record<PurchasePaymentStatus, string
   partial: 'Parcial',
   paid: 'Pago',
   cancelled: 'Cancelado',
+};
+export const PURCHASE_PAYMENT_STATUS_TONE: Record<PurchasePaymentStatus, Tone> = {
+  pending: 'warning', partial: 'warning', paid: 'success', cancelled: 'danger',
 };
 export const PURCHASE_PAYMENT_LABEL: Record<PurchasePaymentMethod, string> = {
   cash: 'Dinheiro',
@@ -282,6 +292,9 @@ export const EVENT_STATUS_LABEL: Record<WebhookEventStatus, string> = {
   delivered: 'Entregue',
   failed: 'Falhou',
   skipped: 'Ignorado',
+};
+export const EVENT_STATUS_TONE: Record<WebhookEventStatus, Tone> = {
+  pending: 'warning', sent: 'warning', delivered: 'success', failed: 'danger', skipped: 'neutral',
 };
 
 export interface ReportOverview {

@@ -25,6 +25,8 @@ export interface SearchPickerProps<T extends { id: string }> {
   help?: string;
   /** Text when the search finds nothing */
   emptyText: string;
+  /** Text the search starts with (e.g. the name that came in a file) */
+  initialSearch?: string;
 }
 
 /**
@@ -32,9 +34,10 @@ export interface SearchPickerProps<T extends { id: string }> {
  * (the picker of docs/SCREENS.md). `value` null means nothing chosen.
  */
 export function SearchPicker<T extends { id: string }>({
-  endpoint, value, onChange, label, placeholder, title, subtitle, filter, help, emptyText,
+  endpoint, value, onChange, label, placeholder, title, subtitle, filter, help, emptyText, initialSearch = '',
 }: SearchPickerProps<T>) {
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
+  useEffect(() => setSearch(initialSearch), [initialSearch]);
   const term = useDebounced(search.trim(), 300);
   const [found, setFound] = useState<T[]>([]);
   const [loading, setLoading] = useState(false);

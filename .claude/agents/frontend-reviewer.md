@@ -39,8 +39,9 @@ in `src/routes/` (paths and guards), mount points in `src/server.ts`, the fields
 11. Layout works below 700px (tables become cards) and 900px (burger menu): no overflowing fixed widths, and touch targets of about 44px.
 12. Icon-only buttons have `accessibilityRole`/`accessibilityLabel`. Contrast follows the theme. Status is never shown by color alone.
 13. Screens use `components/ui/` and `lib/theme.ts` instead of one-off styles. Plain CRUD uses `ResourcePage`.
-14. Every list screen, list dialog and picker meets each item of the checklist in `docs/SCREENS.md` (search, 10 at a
-    time, names from the API, related records as links). Report each item a screen misses.
+14. Every screen, list dialog and picker meets each item of the checklist in `docs/SCREENS.md` (shared pieces, search,
+    10 at a time, names from the API, related records as links). Report each item a screen misses, and any code or
+    style copied from a shared piece instead of reusing or extending it.
 
 You may run `npx tsc --noEmit` and report its result.
 

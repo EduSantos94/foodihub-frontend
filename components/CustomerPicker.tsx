@@ -9,10 +9,14 @@ export function CustomerPicker({
   value,
   onChange,
   label = 'Cliente',
+  help = 'Deixe vazio para venda no balcão, sem cliente.',
+  initialSearch,
 }: {
   value: Customer | null;
   onChange: (customer: Customer | null) => void;
   label?: string;
+  help?: string;
+  initialSearch?: string;
 }) {
   return (
     <SearchPicker<Customer>
@@ -21,7 +25,8 @@ export function CustomerPicker({
       onChange={onChange}
       label={label}
       placeholder="Buscar por nome ou telefone"
-      help="Deixe vazio para venda no balcão, sem cliente."
+      help={help}
+      initialSearch={initialSearch}
       emptyText="Nenhum cliente ativo encontrado."
       title={fullName}
       subtitle={(c) => (c.phone ? formatPhone(c.phone) : undefined)}

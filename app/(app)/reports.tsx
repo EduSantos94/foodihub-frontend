@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, errorMessage } from '@/lib/api';
 import { formatBRL, formatDate, formatNumber } from '@/lib/format';
@@ -7,6 +7,7 @@ import { colors, font, radius, space } from '@/lib/theme';
 import { INTEGRATION_STATUS_LABEL, INTEGRATION_TYPE_LABEL, ReportOverview, STATUS_LABEL, WEBHOOK_EVENT_LABEL } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { Badge, Banner, EmptyState } from '@/components/ui/Feedback';
+import { Page } from '@/components/ui/Page';
 
 const DAYS = 14;
 
@@ -79,14 +80,11 @@ export default function ReportsScreen() {
   if (!allowed) return <EmptyState title="Acesso restrito" hint="Somente administradores e gerentes veem os relatórios." />;
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        <View style={{ flex: 1, minWidth: 220 }}>
-          <Text style={styles.title} accessibilityRole="header">Relatórios</Text>
-          <Text style={styles.subtitle}>Resumo dos últimos {data?.period_days ?? 30} dias. Vendas canceladas não entram no faturamento.</Text>
-        </View>
-        <Button label="Atualizar" variant="secondary" onPress={load} disabled={loading} />
-      </View>
+    <Page
+      title="Relatórios"
+      subtitle={`Resumo dos últimos ${data?.period_days ?? 30} dias. Vendas canceladas não entram no faturamento.`}
+      actions={<Button label="Atualizar" variant="secondary" onPress={load} disabled={loading} />}
+    >
 
       {error ? <View style={styles.gap}><Banner message={error} /></View> : null}
       {loading && !data ? <ActivityIndicator color={colors.primary} /> : null}
@@ -185,16 +183,11 @@ export default function ReportsScreen() {
           ) : null}
         </>
       ) : null}
-    </ScrollView>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.xl, paddingBottom: space.xxl * 2, maxWidth: 1200, width: '100%', alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap', marginBottom: space.lg },
-  title: { fontSize: font.xxl, fontWeight: '800', color: colors.ink },
-  subtitle: { fontSize: font.md, color: colors.muted, marginTop: space.xs },
   gap: { marginBottom: space.lg },
   kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg, marginBottom: space.lg },
   kpi: { flexGrow: 1, flexBasis: 180, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.lg },

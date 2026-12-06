@@ -22,6 +22,17 @@ export const formatDate = (value: string | null | undefined): string => {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : '—';
 };
 
+/** A timestamp as "14/10/2026 18:30" in the browser's time zone */
+export const formatDateTime = (value: string | Date | null | undefined): string => {
+  if (!value) return '—';
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+};
+
+/** How a sale or purchase is named on screen: its number, or the start of its id */
+export const recordLabel = (r: { id: string; sale_number?: string | null; purchase_number?: string | null }): string =>
+  r.sale_number || r.purchase_number || `#${r.id.slice(0, 8)}`;
+
 export const todayBR = (): string => {
   const d = new Date();
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
