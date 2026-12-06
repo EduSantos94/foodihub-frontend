@@ -1,9 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { Button } from './Button';
 import { EmptyState } from './Feedback';
-import { Pagination } from '@/lib/api';
-import { colors, font, radius, space } from '@/lib/theme';
+import { colors, radius, space } from '@/lib/theme';
 
 export interface Column<T> {
   key: string;
@@ -21,15 +19,17 @@ interface Props<T> {
   loading?: boolean;
   emptyTitle: string;
   emptyHint?: string;
-  pagination?: Pagination;
-  onPageChange?: (page: number) => void;
   actions?: (row: T) => React.ReactNode;
 }
 
 const ACTIONS_WIDTH = 220;
 const COMPACT_BREAKPOINT = 700;
 
-export function DataTable<T>({ columns, rows, rowKey, loading, emptyTitle, emptyHint, pagination, onPageChange, actions }: Props<T>) {
+/**
+ * Table (cards below 700px). It has no pages: lists load 10 at a time with `useInfiniteList` and show a
+ * `ListFooter` below the table (see docs/SCREENS.md).
+ */
+export function DataTable<T>({ columns, rows, rowKey, loading, emptyTitle, emptyHint, actions }: Props<T>) {
   const { width: screenWidth } = useWindowDimensions();
   const compact = screenWidth < COMPACT_BREAKPOINT;
   // a right-aligned column followed by a left-aligned one needs some air between them
@@ -38,21 +38,6 @@ export function DataTable<T>({ columns, rows, rowKey, loading, emptyTitle, empty
     i > 0 && columns[i - 1].align === 'right' && c.align !== 'right' ? { paddingLeft: space.lg } : null,
   ];
   const minWidth = columns.reduce((sum, c) => sum + (c.width ?? 140), 0) + (actions ? ACTIONS_WIDTH : 0) + space.lg * 2;
-
-  const renderFooter = () => (
-    <View style={styles.footer}>
-      <Text style={styles.footerText}>
-        {(pagination!.page - 1) * pagination!.limit + 1}–{Math.min(pagination!.page * pagination!.limit, pagination!.total)} de {pagination!.total}
-      </Text>
-      <View style={styles.pager}>
-        <Button label="Anterior" variant="secondary" small disabled={pagination!.page <= 1 || loading} onPress={() => onPageChange?.(pagination!.page - 1)} />
-        <Text style={styles.footerText}>
-          {pagination!.page} / {Math.max(pagination!.total_pages, 1)}
-        </Text>
-        <Button label="Próxima" variant="secondary" small disabled={pagination!.page >= pagination!.total_pages || loading} onPress={() => onPageChange?.(pagination!.page + 1)} />
-      </View>
-    </View>
-  );
 
   if (compact) {
     return (
@@ -78,7 +63,6 @@ export function DataTable<T>({ columns, rows, rowKey, loading, emptyTitle, empty
             </View>
           ))
         )}
-        {pagination && pagination.total > 0 ? <View style={styles.card}>{renderFooter()}</View> : null}
       </View>
     );
   }
@@ -116,8 +100,6 @@ export function DataTable<T>({ columns, rows, rowKey, loading, emptyTitle, empty
           )}
         </View>
       </ScrollView>
-
-      {pagination && pagination.total > 0 ? renderFooter() : null}
     </View>
   );
 }
@@ -140,14 +122,4 @@ const styles = StyleSheet.create({
   mobileLabel: { fontSize: 12, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.4 },
   mobileValue: { flexShrink: 1, alignItems: 'flex-end' },
   mobileActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.xs, marginTop: space.sm, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space.sm },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: space.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  pager: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  footerText: { fontSize: font.sm, color: colors.muted },
 });

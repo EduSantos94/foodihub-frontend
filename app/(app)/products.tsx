@@ -12,6 +12,7 @@ const config: ResourceConfig<Product> = {
   subtitle: 'O que você vende. Cada venda desconta a quantidade em estoque.',
   singular: 'produto',
   endpoint: '/api/products',
+  search: { placeholder: 'Nome ou descrição', plural: 'produtos' },
   itemName: (p) => p.name,
   lookups: { category_id: { endpoint: '/api/categories', label: (c) => c.name } },
   columns: (lookups) => [

@@ -12,6 +12,7 @@ const config: ResourceConfig<StoreUser> = {
   subtitle: 'Quem tem acesso ao sistema da sua loja.',
   singular: 'usuário',
   endpoint: '/api/users',
+  search: { placeholder: 'Nome ou e-mail', plural: 'usuários' },
   noDelete: true,
   minPasswordLength: 8,
   emptyHint: 'Use “Novo usuário” para convidar alguém da equipe.',

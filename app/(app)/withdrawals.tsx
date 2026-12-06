@@ -14,6 +14,7 @@ const config: ResourceConfig<Withdrawal> = {
   singular: 'retirada',
   feminine: true,
   endpoint: '/api/withdrawals',
+  search: { placeholder: 'Descrição, categoria ou observação', plural: 'retiradas' },
   itemName: (w) => `${w.description} de ${formatDate(w.withdrawn_on)}`,
   emptyHint: 'Use “Nova retirada” para registrar a primeira.',
   columns: () => [

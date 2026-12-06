@@ -21,7 +21,8 @@ in `src/routes/` (paths and guards), mount points in `src/server.ts`, the fields
 2. `lib/types.ts` matches the backend DTOs: names, optional fields, `string` ids, and NUMERIC values that may arrive as strings.
 3. Forms send only fields the backend accepts (for `PUT`, those in the service's `pick()` list). A field the API
    ignores means the user's edit is silently lost.
-4. Screens read `data` and `pagination` as returned, and do not assume a paginated list returns everything.
+4. Screens read `data` and `pagination` as returned, and do not assume a paginated list returns everything. A list
+   endpoint the screen searches takes `?search=` (backend `applySearch`).
 5. `lib/masks.ts` and `../backend/src/utils/brazil.ts` / `cnpj.ts` accept and reject the same values and send the same
    normalized form. Required fields match.
 6. Sidebar `roles`/`platformOnly` and hidden buttons match the backend guards. Hiding is UX only, but a button the
@@ -38,6 +39,8 @@ in `src/routes/` (paths and guards), mount points in `src/server.ts`, the fields
 11. Layout works below 700px (tables become cards) and 900px (burger menu): no overflowing fixed widths, and touch targets of about 44px.
 12. Icon-only buttons have `accessibilityRole`/`accessibilityLabel`. Contrast follows the theme. Status is never shown by color alone.
 13. Screens use `components/ui/` and `lib/theme.ts` instead of one-off styles. Plain CRUD uses `ResourcePage`.
+14. Every list screen, list dialog and picker meets each item of the checklist in `docs/SCREENS.md` (search, 10 at a
+    time, names from the API, related records as links). Report each item a screen misses.
 
 You may run `npx tsc --noEmit` and report its result.
 

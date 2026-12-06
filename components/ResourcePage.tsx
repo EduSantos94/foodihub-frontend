@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { api, errorMessage, listPage, Page } from '@/lib/api';
+import { api, errorMessage, listPage } from '@/lib/api';
 import { parseDecimal, toInputNumber } from '@/lib/format';
 import { MASKS, MaskName, unmask } from '@/lib/masks';
 import { colors, font, space } from '@/lib/theme';
@@ -67,10 +67,11 @@ export interface ResourceConfig<T extends { id: string }> {
   /** Last change to the body before it is sent (e.g. fill a hidden field, move values into a JSON column) */
   toPayload?: (payload: Record<string, unknown>, ctx: { values: Values; row: T | null }) => Record<string, unknown>;
   /**
-   * Loads 10 at a time as the page scrolls, with a search field on top (the endpoint must take `?search=`).
-   * Without it the list has pages.
+   * Every list has a search field on top and loads 10 at a time as the page scrolls (the standard in
+   * docs/SCREENS.md). The endpoint must take `?search=` (backend `applySearch`). `placeholder` says what is searched,
+   * e.g. "Nome, telefone ou e-mail"; `plural` names the rows in the counter ("12 de 40 fornecedores").
    */
-  infinite?: { searchPlaceholder: string; plural: string };
+  search: { placeholder: string; plural: string };
 }
 
 export interface RowActionContext {
@@ -88,7 +89,7 @@ interface Props<T extends { id: string }> {
   headerActions?: (ctx: RowActionContext) => React.ReactNode;
   /** Message when the user cannot write */
   readOnlyNote?: string;
-  /** Text the search field starts with (infinite lists only), e.g. from a link of another screen */
+  /** Text the search field starts with, e.g. from a link of another screen (`?q=`) */
   initialSearch?: string;
 }
 
@@ -97,7 +98,6 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const maskOf = (f: FieldDef): MaskName | undefined => f.mask ?? (f.type === 'decimal' ? 'decimal' : f.type === 'integer' ? 'integer' : undefined);
 
 export function ResourcePage<T extends { id: string }>({ config, canWrite, rowActions, headerActions, readOnlyNote, initialSearch }: Props<T>) {
-  const infinite = !!config.infinite;
   const [search, setSearch] = useState(initialSearch ?? '');
   useEffect(() => {
     if (initialSearch !== undefined) setSearch(initialSearch);
@@ -105,14 +105,11 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
   const term = useDebounced(search.trim());
   const listParams = useMemo(() => ({ search: term || undefined }), [term]);
   const list = useInfiniteList<T>(config.endpoint, listParams, {
-    enabled: infinite,
     fallbackError: `Não foi possível carregar ${config.title.toLowerCase()}.`,
   });
   const scroll = useScrollToLoad(list);
 
-  const [page, setPage] = useState(1);
-  const [result, setResult] = useState<Page<T> | null>(null);
-  const [loading, setLoading] = useState(true);
+  // messages of row actions (rowCtx.fail); list loading errors come from `list.error`
   const [loadError, setLoadError] = useState<string | null>(null);
   const [lookups, setLookups] = useState<Record<string, Map<string, string>>>({});
   const [notice, setNotice] = useState<string | null>(null);
@@ -130,28 +127,8 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const load = useCallback(
-    async (p: number) => {
-      setLoading(true);
-      setLoadError(null);
-      try {
-        setResult(await listPage<T>(config.endpoint, p));
-      } catch (err) {
-        setLoadError(errorMessage(err, `Não foi possível carregar ${config.title.toLowerCase()}.`));
-      } finally {
-        setLoading(false);
-      }
-    },
-    [config.endpoint, config.title]
-  );
-
-  useEffect(() => {
-    if (!infinite) load(page);
-  }, [load, page, infinite]);
-
-  const rows = infinite ? list.rows : (result?.data ?? []);
-  /** Loads again what is on screen after a change */
-  const reload = () => (infinite ? list.refresh() : load(page));
+  /** Loads again what is on screen after a change, keeping the scroll */
+  const reload = () => list.refresh();
 
   // id -> label maps for columns that reference other resources
   useEffect(() => {
@@ -282,9 +259,7 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
       else await api.put(`${config.endpoint}/${(editing as T).id}`, buildPayload());
       setEditing(null);
       setNotice(isNew ? `${cap(config.singular)} ${config.feminine ? 'criada' : 'criado'} com sucesso.` : 'Alterações salvas.');
-      if (infinite) await (isNew ? list.reset() : list.refresh());
-      else if (isNew && page !== 1) setPage(1);
-      else await load(page);
+      await (isNew ? list.reset() : list.refresh());
     } catch (err) {
       setFormError(errorMessage(err));
     } finally {
@@ -300,11 +275,7 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
       await api.delete(`${config.endpoint}/${deleting.id}`);
       setDeleting(null);
       setNotice(`${cap(config.singular)} ${config.feminine ? 'excluída' : 'excluído'}.`);
-      // stay on a valid page when the last row of the last page was removed
-      const left = (result?.data.length ?? 1) - 1;
-      if (infinite) await list.refresh();
-      else if (left === 0 && page > 1) setPage(page - 1);
-      else await load(page);
+      await list.refresh();
     } catch (err) {
       setDeleteError(errorMessage(err));
     } finally {
@@ -330,7 +301,7 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
   const newLabel = `${config.feminine ? 'Nova' : 'Novo'} ${config.singular}`;
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content} {...(infinite ? scroll : {})}>
+    <ScrollView style={styles.page} contentContainerStyle={styles.content} {...scroll}>
       <View style={styles.header}>
         <View style={{ flex: 1, minWidth: 220 }}>
           <Text style={styles.title} accessibilityRole="header">
@@ -348,16 +319,14 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
           <Banner tone="success" message={notice} />
         </View>
       ) : null}
-      {config.infinite ? (
-        <View style={styles.search}>
-          <TextField label="Buscar" placeholder={config.infinite.searchPlaceholder} value={search} onChangeText={setSearch} />
-        </View>
-      ) : null}
-      {loadError || (infinite && list.error) ? (
+      <View style={styles.search}>
+        <TextField label="Buscar" placeholder={config.search.placeholder} value={search} onChangeText={setSearch} />
+      </View>
+      {loadError || list.error ? (
         <View style={styles.gap}>
           <Banner message={(loadError || list.error)!} />
           <View style={{ marginTop: space.sm, alignSelf: 'flex-start' }}>
-            <Button label="Tentar novamente" variant="secondary" small onPress={() => (infinite ? list.reset() : load(page))} />
+            <Button label="Tentar novamente" variant="secondary" small onPress={() => list.reset()} />
           </View>
         </View>
       ) : null}
@@ -365,17 +334,15 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
       <View style={styles.gap}>
         <DataTable
           columns={columns}
-          rows={rows}
+          rows={list.rows}
           rowKey={(r) => r.id}
-          loading={infinite ? list.loading : loading}
+          loading={list.loading}
           emptyTitle={
-            infinite && term
+            term
               ? `Nenhum${config.feminine ? 'a' : ''} ${config.singular} ${config.feminine ? 'encontrada' : 'encontrado'} para “${term}”`
               : `Nenhum${config.feminine ? 'a' : ''} ${config.singular} ${config.feminine ? 'cadastrada' : 'cadastrado'}`
           }
-          emptyHint={infinite && term ? 'Busque por outra parte do nome, telefone ou e-mail.' : canWrite && !config.noCreate ? (config.emptyHint ?? `Use “${newLabel}” para começar.`) : undefined}
-          pagination={infinite ? undefined : result?.pagination}
-          onPageChange={setPage}
+          emptyHint={term ? 'Tente outra palavra ou só parte do nome.' : canWrite && !config.noCreate ? (config.emptyHint ?? `Use “${newLabel}” para começar.`) : undefined}
           actions={
             canWrite
               ? (row) => (
@@ -400,16 +367,14 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
                 : undefined
           }
         />
-        {config.infinite ? (
-          <ListFooter
-            shown={list.rows.length}
-            total={list.total}
-            hasMore={list.hasMore}
-            loadingMore={list.loadingMore}
-            onLoadMore={list.loadMore}
-            noun={config.infinite.plural}
-          />
-        ) : null}
+        <ListFooter
+          shown={list.rows.length}
+          total={list.total}
+          hasMore={list.hasMore}
+          loadingMore={list.loadingMore}
+          onLoadMore={list.loadMore}
+          noun={config.search.plural}
+        />
       </View>
 
       <Dialog

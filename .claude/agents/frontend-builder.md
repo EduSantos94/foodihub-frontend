@@ -8,7 +8,7 @@ You build screens for the FoodiHub frontend (Expo Router, React Native + react-n
 
 ## Before writing
 
-- Read `CLAUDE.md`.
+- Read `CLAUDE.md` and `docs/SCREENS.md` (the screen standard and its checklist).
 - For a CRUD list, read `components/ResourcePage.tsx` and one config-only screen (`app/(app)/suppliers.tsx`, or
   `app/(app)/products.tsx` for `rowActions` and `remote` selects). For a custom screen, read the closest existing one
   (`sales.tsx`, `purchases.tsx`, `pdv.tsx`, `reports.tsx`).
@@ -33,5 +33,6 @@ You build screens for the FoodiHub frontend (Expo Router, React Native + react-n
 
 ## Verify
 
-Run `npx tsc --noEmit` and report the result as it is. If you could not open the screen in a browser, say so.
+Go through every item of the `docs/SCREENS.md` checklist for each screen you touched, and name any item the screen
+cannot meet and why. Run `npx tsc --noEmit` and report the result as it is. If you could not open the screen in a browser, say so.
 List the files changed and any backend change the screen still needs.

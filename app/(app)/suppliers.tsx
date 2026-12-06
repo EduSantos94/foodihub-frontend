@@ -10,6 +10,7 @@ const config: ResourceConfig<Supplier> = {
   subtitle: 'De quem você compra insumos.',
   singular: 'fornecedor',
   endpoint: '/api/suppliers',
+  search: { placeholder: 'Nome, contato, telefone ou CNPJ', plural: 'fornecedores' },
   itemName: (s) => s.name,
   columns: () => [
     {

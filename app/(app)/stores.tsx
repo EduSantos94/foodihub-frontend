@@ -15,6 +15,7 @@ const config: ResourceConfig<Store> = {
   singular: 'loja',
   feminine: true,
   endpoint: '/api/admin/stores',
+  search: { placeholder: 'Nome, e-mail, cidade ou CNPJ', plural: 'lojas' },
   noCreate: true,
   itemName: (s) => s.name,
   columns: () => [

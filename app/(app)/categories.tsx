@@ -11,6 +11,7 @@ const config: ResourceConfig<Category> = {
   singular: 'categoria',
   feminine: true,
   endpoint: '/api/categories',
+  search: { placeholder: 'Nome ou descrição', plural: 'categorias' },
   itemName: (c) => c.name,
   columns: () => [
     { key: 'name', title: 'Nome', render: (c) => <Primary>{c.name}</Primary> },

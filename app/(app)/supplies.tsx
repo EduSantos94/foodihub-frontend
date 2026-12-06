@@ -19,6 +19,7 @@ const config: ResourceConfig<Supply> = {
   subtitle: 'Ingredientes, embalagens e materiais. O saldo sobe quando você registra uma compra.',
   singular: 'insumo',
   endpoint: '/api/supplies',
+  search: { placeholder: 'Nome, unidade ou descrição', plural: 'insumos' },
   itemName: (s) => s.name,
   columns: () => [
     {

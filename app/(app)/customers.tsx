@@ -19,7 +19,7 @@ const makeConfig = (openHistory: (c: Customer) => void): ResourceConfig<Customer
   singular: 'cliente',
   endpoint: '/api/customers',
   itemName: fullName,
-  infinite: { searchPlaceholder: 'Nome, telefone ou e-mail', plural: 'clientes' },
+  search: { placeholder: 'Nome, telefone ou e-mail', plural: 'clientes' },
   columns: () => [
     {
       key: 'name',

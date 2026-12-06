@@ -19,6 +19,7 @@ const config: ResourceConfig<Integration> = {
   singular: 'integração',
   feminine: true,
   endpoint: '/api/integrations',
+  search: { placeholder: 'Nome ou tipo (aiqfome, iFood...)', plural: 'integrações' },
   itemName: (i) => i.name,
   columns: () => [
     {

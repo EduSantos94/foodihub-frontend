@@ -186,6 +186,8 @@ export interface PurchaseItem {
 
 export interface Purchase {
   id: string;
+  /** Only in lists: the supplier's name */
+  supplier_name?: string | null;
   supplier_id: string;
   purchase_number?: string;
   purchase_date: string;

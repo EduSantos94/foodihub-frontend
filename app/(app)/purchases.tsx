@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
-import { api, errorMessage, listPage, Page } from '@/lib/api';
+import { api, errorMessage, listPage } from '@/lib/api';
+import { useDebounced, useInfiniteList, useScrollToLoad } from '@/lib/useInfiniteList';
 import { formatBRL, formatDate, formatNumber, parseDateBR, parseDecimal, todayBR } from '@/lib/format';
 import { colors, font, radius, space } from '@/lib/theme';
 import {
@@ -13,6 +14,7 @@ import { Badge, Banner } from '@/components/ui/Feedback';
 import { Plain, Primary, Secondary } from '@/components/ui/Cell';
 import { SelectField, SwitchField, TextField } from '@/components/ui/Inputs';
 import { ConfirmDialog, Dialog } from '@/components/ui/Modal';
+import { ListFooter } from '@/components/ui/ListFooter';
 
 interface Line {
   supply_id: string;
@@ -37,11 +39,14 @@ export default function PurchasesScreen() {
   const { user } = useAuth();
   const canDelete = user?.role === 'admin' || user?.role === 'manager';
 
-  const [page, setPage] = useState(1);
-  const [result, setResult] = useState<Page<Purchase> | null>(null);
+  const [search, setSearch] = useState('');
+  const term = useDebounced(search.trim());
+  const params = useMemo(() => ({ search: term || undefined }), [term]);
+  const list = useInfiniteList<Purchase>('/api/purchases', params, { fallbackError: 'Não foi possível carregar as compras.' });
+  const scroll = useScrollToLoad(list);
+  // options of the "new purchase" form
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [supplies, setSupplies] = useState<Supply[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -64,24 +69,7 @@ export default function PurchasesScreen() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
-  const supplierName = useMemo(() => new Map(suppliers.map((s) => [s.id, s.name])), [suppliers]);
   const supplyById = useMemo(() => new Map(supplies.map((s) => [s.id, s])), [supplies]);
-
-  const load = useCallback(async (p: number) => {
-    setLoading(true);
-    setError(null);
-    try {
-      setResult(await listPage<Purchase>('/api/purchases', p));
-    } catch (e) {
-      setError(errorMessage(e, 'Não foi possível carregar as compras.'));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load(page);
-  }, [load, page]);
 
   useEffect(() => {
     listPage<Supplier>('/api/suppliers', 1, 100).then((r) => setSuppliers(r.data.filter((s) => s.active))).catch(() => undefined);
@@ -154,8 +142,7 @@ export default function PurchasesScreen() {
       }
       setOpen(false);
       setNotice(message);
-      setPage(1);
-      await load(1);
+      await list.reset();
     } catch (e) {
       setFormError(errorMessage(e, 'Não foi possível registrar a compra.'));
     } finally {
@@ -170,7 +157,7 @@ export default function PurchasesScreen() {
     try {
       await api.put(`/api/purchases/${p.id}`, { payment_status: 'paid', paid_amount: p.total_amount, payment_date: new Date().toISOString().slice(0, 10) });
       setNotice(`Compra ${purchaseLabel(p)} marcada como paga.`);
-      await load(page);
+      await list.refresh();
     } catch (e) {
       setError(errorMessage(e, 'Não foi possível atualizar a compra.'));
     } finally {
@@ -186,7 +173,7 @@ export default function PurchasesScreen() {
       await api.delete(`/api/purchases/${deleting.id}`);
       setDeleting(null);
       setNotice('Compra excluída e quantidades retiradas do estoque.');
-      await load(page);
+      await list.refresh();
     } catch (e) {
       setDeleteError(errorMessage(e, 'Não foi possível excluir a compra.'));
     } finally {
@@ -197,7 +184,7 @@ export default function PurchasesScreen() {
   const supplyOptions = supplies.map((s) => ({ value: s.id, label: `${s.name} (${s.unit_measure})` }));
 
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.page} contentContainerStyle={styles.content} {...scroll}>
       <View style={styles.header}>
         <View style={{ flex: 1, minWidth: 220 }}>
           <Text style={styles.title} accessibilityRole="header">Compras</Text>
@@ -206,8 +193,12 @@ export default function PurchasesScreen() {
         <Button label="+ Nova compra" onPress={openForm} />
       </View>
 
+      <View style={styles.search}>
+        <TextField label="Buscar" placeholder="Fornecedor, insumo, nº da compra ou nota" value={search} onChangeText={setSearch} />
+      </View>
+
       {notice ? <View style={styles.gap}><Banner tone="success" message={notice} /></View> : null}
-      {error ? <View style={styles.gap}><Banner message={error} /></View> : null}
+      {error || list.error ? <View style={styles.gap}><Banner message={(error ?? list.error)!} /></View> : null}
 
       <DataTable
         columns={[
@@ -226,7 +217,7 @@ export default function PurchasesScreen() {
             title: 'Fornecedor',
             render: (p: Purchase) => (
               <>
-                <Plain>{supplierName.get(p.supplier_id)}</Plain>
+                <Plain>{p.supplier_name ?? '—'}</Plain>
                 <Secondary>{p.invoice_number ? `NF ${p.invoice_number}` : undefined}</Secondary>
               </>
             ),
@@ -244,13 +235,11 @@ export default function PurchasesScreen() {
             ),
           },
         ]}
-        rows={result?.data ?? []}
+        rows={list.rows}
         rowKey={(p) => p.id}
-        loading={loading}
-        emptyTitle="Nenhuma compra registrada"
-        emptyHint="Use “Nova compra” para lançar a primeira."
-        pagination={result?.pagination}
-        onPageChange={setPage}
+        loading={list.loading}
+        emptyTitle={term ? `Nenhuma compra encontrada para “${term}”` : 'Nenhuma compra registrada'}
+        emptyHint={term ? 'Tente outra palavra ou só parte do nome.' : 'Use “Nova compra” para lançar a primeira.'}
         actions={(p) => (
           <>
             <Button label="Detalhes" variant="ghost" small onPress={() => setDetail(p)} />
@@ -261,6 +250,7 @@ export default function PurchasesScreen() {
           </>
         )}
       />
+      <ListFooter shown={list.rows.length} total={list.total} hasMore={list.hasMore} loadingMore={list.loadingMore} onLoadMore={list.loadMore} noun="compras" />
 
       <Dialog
         visible={open}
@@ -325,7 +315,7 @@ export default function PurchasesScreen() {
       <Dialog visible={detail !== null} title={detail ? `Compra ${purchaseLabel(detail)}` : ''} onClose={() => setDetail(null)} footer={<Button label="Fechar" variant="secondary" onPress={() => setDetail(null)} />}>
         {detail ? (
           <View>
-            <Text style={styles.muted}>{supplierName.get(detail.supplier_id)} · {formatDate(detail.purchase_date)}</Text>
+            <Text style={styles.muted}>{detail.supplier_name ?? '—'} · {formatDate(detail.purchase_date)}</Text>
             <View style={{ height: space.md }} />
             {(detail.items ?? []).map((i) => (
               <View key={i.id} style={styles.itemRow}>
@@ -369,6 +359,7 @@ const styles = StyleSheet.create({
   title: { fontSize: font.xxl, fontWeight: '800', color: colors.ink },
   subtitle: { fontSize: font.md, color: colors.muted, marginTop: space.xs },
   gap: { marginBottom: space.lg },
+  search: { maxWidth: 520 },
   section: { fontSize: font.lg, fontWeight: '700', color: colors.ink, marginBottom: space.sm },
   lineBox: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: space.md, marginBottom: space.md },
   lineFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

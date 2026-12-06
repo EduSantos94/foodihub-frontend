@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { api, errorMessage, listPage } from '@/lib/api';
-import { formatBRL, fullName, parseDecimal } from '@/lib/format';
+import { api, errorMessage } from '@/lib/api';
+import { useDebounced } from '@/lib/useInfiniteList';
+import { CustomerPicker } from '@/components/CustomerPicker';
+import { formatBRL, parseDecimal } from '@/lib/format';
 import { colors, DESKTOP_BREAKPOINT, font, radius, space } from '@/lib/theme';
 import { Customer, DELIVERY_LABEL, DeliveryType, PDV_PAYMENT_LABEL, PaymentMethod, Product, ProductSize } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
@@ -18,6 +20,8 @@ interface CartLine {
 }
 const lineKey = (productId: string, sizeId?: string) => `${productId}:${sizeId ?? ''}`;
 
+const PRODUCTS_SHOWN = 60;
+
 const toOptions = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ value, label }));
 
 export default function PdvScreen() {
@@ -25,15 +29,17 @@ export default function PdvScreen() {
   const wide = width >= DESKTOP_BREAKPOINT + 200;
 
   const [products, setProducts] = useState<Product[]>([]);
-  const [customers, setCustomers] = useState<Customer[]>([]);
+  // active products that match the search; more than PRODUCTS_SHOWN asks the user to narrow it
+  const [productTotal, setProductTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const term = useDebounced(search.trim(), 300);
 
   const [cart, setCart] = useState<CartLine[]>([]);
   const [picking, setPicking] = useState<{ product: Product; sizes: ProductSize[] } | null>(null);
   const [checkingId, setCheckingId] = useState<string | null>(null);
-  const [customerId, setCustomerId] = useState('');
+  const [customer, setCustomer] = useState<Customer | null>(null);
   const [deliveryType, setDeliveryType] = useState<DeliveryType>('takeout');
   const [address, setAddress] = useState('');
   const [payment, setPayment] = useState<PaymentMethod>('cash');
@@ -45,28 +51,26 @@ export default function PdvScreen() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
+  // the search runs in the API, so every product can be found however big the catalog is
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const [p, c] = await Promise.all([listPage<Product>('/api/products', 1, 100), listPage<Customer>('/api/customers', 1, 100)]);
-      setProducts(p.data.filter((x) => x.active));
-      setCustomers(c.data.filter((x) => x.active));
+      const res = await api.get('/api/products', { params: { page: 1, limit: PRODUCTS_SHOWN, search: term || undefined } });
+      setProducts(((res.data.data ?? []) as Product[]).filter((x) => x.active));
+      setProductTotal(Number(res.data.pagination?.total ?? 0));
     } catch (e) {
-      setLoadError(errorMessage(e, 'Não foi possível carregar produtos e clientes.'));
+      setLoadError(errorMessage(e, 'Não foi possível carregar os produtos.'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [term]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const visible = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return term ? products.filter((p) => p.name.toLowerCase().includes(term)) : products;
-  }, [products, search]);
+  const visible = products;
 
   const lines = cart;
   const inCartOf = (productId: string) => cart.filter((l) => l.product.id === productId).reduce((sum, l) => sum + l.qty, 0);
@@ -117,7 +121,7 @@ export default function PdvScreen() {
 
   const reset = () => {
     setCart([]);
-    setCustomerId('');
+    setCustomer(null);
     setDeliveryType('takeout');
     setAddress('');
     setPayment('cash');
@@ -136,7 +140,7 @@ export default function PdvScreen() {
     try {
       const res = await api.post('/api/sales', {
         items: lines.map((l) => ({ product_id: l.product.id, product_size_id: l.sizeId, quantity: l.qty })),
-        customer_id: customerId || undefined,
+        customer_id: customer?.id,
         delivery_type: deliveryType,
         delivery_address: deliveryType === 'delivery' ? address.trim() : undefined,
         payment_method: payment,
@@ -165,11 +169,15 @@ export default function PdvScreen() {
   const catalog = (
     <View style={wide ? styles.catalog : undefined}>
       <TextField label="Buscar produto" value={search} onChangeText={setSearch} placeholder="Digite o nome" />
-      {loading ? (
+      {loading && products.length === 0 ? (
         <ActivityIndicator color={colors.primary} style={{ padding: space.xl }} />
       ) : visible.length === 0 ? (
-        <Text style={styles.muted}>{products.length === 0 ? 'Nenhum produto ativo cadastrado.' : 'Nenhum produto encontrado.'}</Text>
+        <Text style={styles.muted}>{term ? `Nenhum produto ativo encontrado para “${term}”.` : 'Nenhum produto ativo cadastrado.'}</Text>
       ) : (
+        <>
+        {productTotal > PRODUCTS_SHOWN ? (
+          <Text style={[styles.muted, { marginBottom: space.sm }]}>{`Mostrando os primeiros ${PRODUCTS_SHOWN} de ${productTotal}. Digite o nome para achar os outros.`}</Text>
+        ) : null}
         <View style={styles.grid}>
           {visible.map((p) => {
             const stock = Number(p.amount);
@@ -198,6 +206,7 @@ export default function PdvScreen() {
             );
           })}
         </View>
+        </>
       )}
     </View>
   );
@@ -225,12 +234,13 @@ export default function PdvScreen() {
       )}
 
       <View style={{ height: space.lg }} />
-      <SelectField
-        label="Cliente"
-        value={customerId}
-        onChange={setCustomerId}
-        placeholder="Sem cliente (balcão)"
-        options={[{ value: '', label: 'Sem cliente (balcão)' }, ...customers.map((c) => ({ value: c.id, label: fullName(c) }))]}
+      <CustomerPicker
+        value={customer}
+        onChange={(c) => {
+          setCustomer(c);
+          // the customer's address fills the delivery, unless one was already typed
+          if (c?.delivery_address && !address.trim()) setAddress(c.delivery_address);
+        }}
       />
       <SelectField label="Tipo" value={deliveryType} onChange={(v) => setDeliveryType(v as DeliveryType)} options={toOptions(DELIVERY_LABEL)} />
       {deliveryType === 'delivery' ? <TextField label="Endereço de entrega" required value={address} onChangeText={setAddress} /> : null}
