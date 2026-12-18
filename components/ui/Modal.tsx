@@ -96,6 +96,7 @@ const styles = StyleSheet.create({
   body: { padding: space.lg },
   footer: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'flex-end',
     gap: space.sm,
     padding: space.lg,

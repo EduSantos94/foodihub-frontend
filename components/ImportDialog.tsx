@@ -320,13 +320,13 @@ export function ImportDialog({ config, visible, onClose, onImported }: Props) {
             <Text style={styles.text}>Confira o resultado antes de importar. Nada foi salvo ainda.</Text>
           )}
           <CardGrid min={140} compact>
-            <StatCard label={step === 'done' ? 'Importados' : 'Serão importados'} value={result?.created ?? 0} tone="success" />
+            <StatCard label={step === 'done' ? 'Importados' : 'Serão importados'} value={result?.created ?? 0} tone={result?.created ? 'success' : 'muted'} />
             {result?.updated !== undefined ? (
-              <StatCard label={step === 'done' ? 'Atualizados' : 'Serão atualizados'} value={result.updated} tone="success" />
+              <StatCard label={step === 'done' ? 'Atualizados' : 'Serão atualizados'} value={result.updated} tone={result.updated ? 'success' : 'muted'} />
             ) : null}
             <StatCard label={config.labels?.duplicates ?? 'Já cadastrados / repetidos'} value={result?.duplicates ?? 0} tone="muted" />
-            <StatCard label="Com erro" value={result?.errors ?? 0} tone="danger" />
-            <StatCard label="Com aviso" value={result?.with_warnings ?? 0} tone="warning" />
+            <StatCard label="Com erro" value={result?.errors ?? 0} tone={result?.errors ? 'danger' : 'muted'} />
+            <StatCard label="Com aviso" value={result?.with_warnings ?? 0} tone={result?.with_warnings ? 'warning' : 'muted'} />
           </CardGrid>
           {result && config.renderSummary ? <View style={styles.gap}>{config.renderSummary(result)}</View> : null}
 
