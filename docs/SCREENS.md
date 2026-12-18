@@ -28,6 +28,10 @@ gráfico, o carrinho do PDV); moldura, cabeçalho, busca, cards e avisos já est
 resto. Modelo: `app/(app)/suppliers.tsx`. Uma busca vinda de fora (link com `?q=`) entra por `initialSearch`, como em
 `app/(app)/customers.tsx`.
 
+Um link numa célula que abre um diálogo (o nome do cliente, o custo do produto) usa `makeConfig(abrir)` com `useMemo`
+na tela; as colunas recebem `(lookups, ctx)`, e `ctx.reload` recarrega a lista depois que o diálogo salva. Modelo:
+`app/(app)/products.tsx`.
+
 **Tela escrita à mão** (com fluxo próprio). Modelo: `app/(app)/purchases.tsx`.
 
 ```tsx

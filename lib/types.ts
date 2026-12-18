@@ -6,6 +6,29 @@ export interface Product {
   amount: number;
   category_id?: string;
   active: boolean;
+  /** Profit wanted over the recipe cost, in percent */
+  markup_percent: number | null;
+  /** The product has a recipe ("ficha técnica") */
+  has_recipe: boolean;
+  /** Recipe cost of one unit; null without a recipe or when a supply was never purchased */
+  cost: number | null;
+}
+
+/** One supply of a product recipe, with the price of its last purchase */
+export interface RecipeItem {
+  supply_id: string;
+  supply_name: string;
+  unit_measure: string;
+  active: boolean;
+  quantity: number;
+  unit_cost: number | null;
+  total_cost: number | null;
+}
+
+export interface Recipe {
+  items: RecipeItem[];
+  cost: number | null;
+  markup_percent: number | null;
 }
 
 export interface ProductSize {
@@ -30,6 +53,8 @@ export interface Supply {
   amount: number;
   description?: string;
   active: boolean;
+  /** Unit price of the last purchase; null when never purchased */
+  last_cost: number | null;
 }
 
 export interface Supplier {
@@ -82,6 +107,8 @@ export interface SaleItem {
   product_name?: string;
   quantity: number;
   unit_price: number;
+  /** Recipe cost of one unit when it was sold; null without a complete recipe then */
+  unit_cost?: number | null;
   /** Percent off (aiqfome promotions); total_price already has it applied */
   discount_percent?: number;
   total_price: number;

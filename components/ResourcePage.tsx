@@ -53,7 +53,8 @@ export interface ResourceConfig<T extends { id: string }> {
   endpoint: string; // "/api/products"
   /** Feminine nouns need "Nova"/"nenhuma" */
   feminine?: boolean;
-  columns: (lookups: Record<string, Map<string, string>>) => Column<T>[];
+  /** `ctx` lets a cell act on its row, e.g. a link that opens a dialog and reloads the list afterwards */
+  columns: (lookups: Record<string, Map<string, string>>, ctx: RowActionContext) => Column<T>[];
   fields: FieldDef[];
   /** Maps other resources to id -> label so columns can show names instead of ids */
   lookups?: Record<string, { endpoint: string; label: (row: any) => string }>;
@@ -276,21 +277,25 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
     }
   };
 
-  const rowCtx: RowActionContext = {
-    reload: () => {
-      list.refresh();
-    },
-    notify: (m) => {
-      setLoadError(null);
-      setNotice(m);
-    },
-    fail: (m) => {
-      setNotice(null);
-      setLoadError(m);
-    },
-  };
+  const { refresh } = list;
+  const rowCtx = useMemo<RowActionContext>(
+    () => ({
+      reload: () => {
+        refresh();
+      },
+      notify: (m) => {
+        setLoadError(null);
+        setNotice(m);
+      },
+      fail: (m) => {
+        setNotice(null);
+        setLoadError(m);
+      },
+    }),
+    [refresh]
+  );
 
-  const columns = useMemo(() => config.columns(lookups), [config, lookups]);
+  const columns = useMemo(() => config.columns(lookups, rowCtx), [config, lookups, rowCtx]);
   const newLabel = `${config.feminine ? 'Nova' : 'Novo'} ${config.singular}`;
 
   return (

@@ -2,7 +2,7 @@ import React from 'react';
 import { ResourcePage, ResourceConfig } from '@/components/ResourcePage';
 import { ActiveBadge, Badge } from '@/components/ui/Feedback';
 import { Plain, Primary, Secondary } from '@/components/ui/Cell';
-import { formatNumber } from '@/lib/format';
+import { formatBRL, formatNumber } from '@/lib/format';
 import { Supply } from '@/lib/types';
 
 const TYPE_LABEL: Record<Supply['type'], string> = {
@@ -44,6 +44,13 @@ const config: ResourceConfig<Supply> = {
         ) : (
           <Badge label="Sem estoque" tone="danger" />
         ),
+    },
+    {
+      key: 'last_cost',
+      title: 'Última compra',
+      width: 140,
+      align: 'right',
+      render: (s) => (s.last_cost === null ? <Secondary>—</Secondary> : <Plain>{`${formatBRL(s.last_cost)} / ${s.unit_measure}`}</Plain>),
     },
     { key: 'active', title: 'Situação', width: 100, render: (s) => <ActiveBadge active={s.active} /> },
   ],
