@@ -12,7 +12,7 @@ nova e opcional) em vez de copiar código ou estilo para a tela.
 | `useSearchList` | `lib/useInfiniteList.ts` | Busca (enviada como `?search=`), filtros extras e carregamento de 10 em 10 ao rolar. |
 | `SearchTable` | `components/ui/SearchTable.tsx` | A lista inteira: campo "Buscar", filtros, erro com "Tentar novamente", tabela, vazio e o rodapé "12 de 40". |
 | `ResourcePage` | `components/ResourcePage.tsx` | CRUD por configuração, já montado com `Page` + `SearchTable`. |
-| `Card` / `CardGrid` / `StatCard` | `components/ui/Card.tsx` | O bloco branco com título, cards lado a lado com a mesma altura, e um número com rótulo (início, relatórios, resumos). `narrow` para formulários, `CardGrid compact` em diálogos. |
+| `Card` / `CardGrid` / `StatCard` / `CardRow` | `components/ui/Card.tsx` | O bloco branco com título (e `hint` de ajuda), cards lado a lado com a mesma altura, um número com rótulo (início, relatórios, resumos) e uma linha de lista dentro do card (nome, detalhe e valor; `heading` agrupa por data). `narrow` para formulários, `CardGrid compact` em diálogos. Uma `DataTable` dentro de um `Card` usa `flat`. |
 | `Messages` | `components/ui/Feedback.tsx` | Os avisos de sucesso, erro e informação acima do conteúdo. |
 | `SearchPicker` / `CustomerPicker` | `components/` | Escolher um registro buscando na API enquanto a pessoa digita. |
 | `LinkText` | `components/ui/ListFooter.tsx` | Nome que abre o cadastro de outro registro. |

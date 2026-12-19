@@ -10,6 +10,8 @@ const GridContext = createContext<{ compact: boolean } | null>(null);
 
 interface CardProps {
   title?: string;
+  /** Short help text below the title */
+  hint?: string;
   children: React.ReactNode;
   /** Makes the whole card a link, with a hover border */
   onPress?: () => void;
@@ -20,12 +22,13 @@ interface CardProps {
 }
 
 /** White box with a border and an optional title: the block of every screen without a table (docs/SCREENS.md). */
-export function Card({ title, children, onPress, narrow, style }: CardProps) {
+export function Card({ title, hint, children, onPress, narrow, style }: CardProps) {
   const grid = useContext(GridContext);
   const base = [styles.card, grid ? styles.fill : styles.alone, narrow && styles.narrow, style];
   const body = (
     <>
       {title ? <Text style={styles.title}>{title}</Text> : null}
+      {hint ? <Text style={[styles.hint, styles.cardHint]}>{hint}</Text> : null}
       {children}
     </>
   );
@@ -102,6 +105,37 @@ export function StatCard({ label, value, hint, tone = 'default', loading, onPres
   );
 }
 
+interface RowProps {
+  title: string;
+  /** Smaller text below the title */
+  hint?: string;
+  /** Right side: text, or a node such as a Badge */
+  value?: React.ReactNode;
+  tone?: Tone;
+  /** Shown next to the title (e.g. a Badge) */
+  badge?: React.ReactNode;
+  /** A group heading (e.g. a date) above the rows that follow */
+  heading?: boolean;
+}
+
+/** One line of a list inside a Card: name, hint and a value on the right (reports, receivables). */
+export function CardRow({ title, hint, value, tone = 'default', badge, heading }: RowProps) {
+  return (
+    <View style={[styles.row, heading && styles.rowHeading]}>
+      <View style={styles.rowMain}>
+        <View style={styles.rowTitleLine}>
+          <Text style={[styles.rowTitle, heading && styles.rowTitleHeading]} numberOfLines={2}>
+            {title}
+          </Text>
+          {badge}
+        </View>
+        {hint ? <Text style={styles.hint} numberOfLines={1}>{hint}</Text> : null}
+      </View>
+      {typeof value === 'string' ? <Text style={[styles.rowValue, { color: TONE_COLOR[tone] }]}>{value}</Text> : value}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.lg },
   alone: { marginBottom: space.lg },
@@ -118,5 +152,13 @@ const styles = StyleSheet.create({
   value: { fontSize: 28, fontWeight: '800', marginVertical: 2 },
   valueCompact: { fontSize: font.xl },
   hint: { fontSize: font.sm, color: colors.muted },
+  cardHint: { marginTop: -space.sm, marginBottom: space.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: colors.border },
+  rowHeading: { backgroundColor: colors.bg, paddingHorizontal: space.sm, marginTop: space.sm, borderTopWidth: 0, borderRadius: radius.md },
+  rowMain: { flex: 1 },
+  rowTitleLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
+  rowTitle: { fontSize: font.md, fontWeight: '600', color: colors.ink, flexShrink: 1 },
+  rowTitleHeading: { fontWeight: '700' },
+  rowValue: { fontSize: font.md, fontWeight: '700' },
   spinner: { alignSelf: 'flex-start', marginVertical: space.sm },
 });

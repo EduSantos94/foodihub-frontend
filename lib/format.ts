@@ -47,3 +47,29 @@ export const parseDateBR = (text: string): string | null => {
   if (d.getFullYear() !== Number(yyyy) || d.getMonth() !== Number(mm) - 1 || d.getDate() !== Number(dd)) return null;
   return `${yyyy}-${mm}-${dd}`;
 };
+
+const isoDate = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Today as "2026-12-19" (local time) */
+export const todayISO = (): string => isoDate(new Date());
+
+/** "2026-12-13" + 6 -> "2026-12-19" */
+export const addDaysISO = (date: string, days: number): string => {
+  const [y, m, d] = date.slice(0, 10).split('-').map(Number);
+  return isoDate(new Date(y, m - 1, d + days));
+};
+
+/** "2026-12-23" -> "23/12" */
+export const formatDayMonth = (value: string): string => formatDate(value).slice(0, 5);
+
+/** "2026-12-13", "2026-12-19" -> "13/12–19/12" */
+export const formatWeekRange = (start: string, end: string): string => `${formatDayMonth(start)}–${formatDayMonth(end)}`;
+
+const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+
+/** "2026-12-23" -> "qua, 23/12" */
+export const formatWeekdayDate = (value: string): string => {
+  const [y, m, d] = value.slice(0, 10).split('-').map(Number);
+  return `${WEEKDAYS[new Date(y, m - 1, d).getDay()]}, ${formatDayMonth(value)}`;
+};

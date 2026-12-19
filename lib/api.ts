@@ -58,10 +58,17 @@ const API_MESSAGES: Record<string, string> = {
   'Cancelled sales cannot be changed': 'Venda cancelada não pode ser alterada.',
   'Only orders imported from the aiqfome file can be changed here': 'Só pedidos importados do aiqfome podem ser alterados aqui.',
   'Customer with this email already exists in this store': 'Já existe um cliente com este e-mail nesta loja.',
+  'A payout is already registered for this week': 'Já existe um repasse registrado para esta semana.',
+  'Payout not found': 'Repasse não encontrado.',
+  'week_start must be a Sunday': 'A semana precisa começar num domingo.',
 };
 
 /** Messages that carry a name: [pattern, Portuguese text with $1] */
-const API_PATTERNS: [RegExp, string][] = [[/^Insufficient stock for product "(.*)"$/, 'Estoque insuficiente de “$1”.']];
+const API_PATTERNS: [RegExp, string][] = [
+  [/^Insufficient stock for product "(.*)"$/, 'Estoque insuficiente de “$1”.'],
+  [/^card_(debit|credit)_days must be a whole number from 0 to 365$/, 'O prazo da maquininha deve ser um número inteiro de 0 a 365 dias.'],
+  [/^card_(debit|credit)_fee_percent must be a number from 0 to 100$/, 'A taxa da maquininha deve ser um número de 0 a 100%.'],
+];
 
 const translate = (message: string): string => {
   if (API_MESSAGES[message]) return API_MESSAGES[message];

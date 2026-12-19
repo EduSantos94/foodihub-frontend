@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, errorMessage } from '@/lib/api';
 import { formatCep, formatPhone, MASKS, unmask } from '@/lib/masks';
+import { parseDecimal, toInputNumber } from '@/lib/format';
 import { colors, space } from '@/lib/theme';
 import { Store } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
@@ -79,7 +80,53 @@ export default function StoreScreen() {
           {canEdit ? <Button label="Salvar" onPress={save} loading={saving} /> : null}
         </Card>
       ) : null}
+
+      {store ? <CardMachineCard store={store} canEdit={canEdit} /> : null}
     </Page>
+  );
+}
+
+const CARD_FIELDS = ['card_debit_days', 'card_debit_fee_percent', 'card_credit_days', 'card_credit_fee_percent'] as const;
+type CardField = (typeof CARD_FIELDS)[number];
+
+/** Card machine payout delay and fee, used by Recebíveis to project when card sales land in the bank. */
+function CardMachineCard({ store, canEdit }: { store: Store; canEdit: boolean }) {
+  const [form, setForm] = useState<Record<CardField, string>>(
+    () => Object.fromEntries(CARD_FIELDS.map((k) => [k, toInputNumber(store[k] ?? 0)])) as Record<CardField, string>
+  );
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const set = (key: CardField) => (v: string) => setForm((f) => ({ ...f, [key]: v }));
+
+  const save = async () => {
+    setMsg(null);
+    const body = Object.fromEntries(CARD_FIELDS.map((k) => [k, form[k].trim() === '' ? NaN : parseDecimal(form[k])])) as Record<CardField, number>;
+    for (const k of ['card_debit_days', 'card_credit_days'] as const) {
+      if (!Number.isInteger(body[k]) || body[k] < 0 || body[k] > 365) return setMsg({ tone: 'error', text: 'O prazo deve ser um número inteiro de 0 a 365 dias.' });
+    }
+    for (const k of ['card_debit_fee_percent', 'card_credit_fee_percent'] as const) {
+      if (!Number.isFinite(body[k]) || body[k] < 0 || body[k] > 100) return setMsg({ tone: 'error', text: 'A taxa deve ser um número de 0 a 100%.' });
+    }
+    setSaving(true);
+    try {
+      await api.put(`/api/stores/${store.id}`, body);
+      setMsg({ tone: 'success', text: 'Dados da maquininha atualizados.' });
+    } catch (e) {
+      setMsg({ tone: 'error', text: errorMessage(e) });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card narrow title="Maquininha de cartão" hint="Usado em Recebíveis para prever quando o dinheiro das vendas no cartão entra na conta.">
+      {msg ? <View style={styles.gap}><Banner tone={msg.tone} message={msg.text} /></View> : null}
+      <TextField label="Débito: prazo (D+, em dias)" mask="integer" value={form.card_debit_days} onChangeText={set('card_debit_days')} maxLength={3} />
+      <TextField label="Débito: taxa (%)" mask="decimal" value={form.card_debit_fee_percent} onChangeText={set('card_debit_fee_percent')} maxLength={6} />
+      <TextField label="Crédito: prazo (D+, em dias)" mask="integer" value={form.card_credit_days} onChangeText={set('card_credit_days')} maxLength={3} />
+      <TextField label="Crédito: taxa (%)" mask="decimal" value={form.card_credit_fee_percent} onChangeText={set('card_credit_fee_percent')} maxLength={6} />
+      {canEdit ? <Button label="Salvar" onPress={save} loading={saving} /> : null}
+    </Card>
   );
 }
 

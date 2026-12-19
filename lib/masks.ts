@@ -7,7 +7,7 @@ import { parseDateBR } from './format';
  * do not depend on punctuation; the CNPJ keeps its letters). To add a new mask, add an entry to MASKS and use `mask="name"` on a
  * TextField or `mask: 'name'` on a ResourcePage field.
  */
-export type MaskName = 'phone' | 'cnpj' | 'cpf' | 'cep' | 'uf' | 'date' | 'decimal' | 'integer';
+export type MaskName = 'phone' | 'cnpj' | 'cpf' | 'cep' | 'uf' | 'date' | 'decimal' | 'signedDecimal' | 'integer';
 
 export interface MaskDef {
   /** Formats what was typed so far; safe to call on an already formatted value */
@@ -73,6 +73,9 @@ function formatDecimal(value: string): string {
   return rest.length ? `${int},${rest.join('')}` : int;
 }
 
+/** Like formatDecimal, with an optional leading minus ("-4,50"): amounts that can be negative */
+const formatSignedDecimal = (value: string): string => (value.trim().startsWith('-') ? '-' : '') + formatDecimal(value);
+
 export const MASKS: Record<MaskName, MaskDef> = {
   phone: {
     format: formatPhone,
@@ -131,6 +134,14 @@ export const MASKS: Record<MaskName, MaskDef> = {
     clean: null,
     maxLength: 15,
     keyboard: 'decimal-pad',
+  },
+  signedDecimal: {
+    format: formatSignedDecimal,
+    validate: () => null,
+    clean: null,
+    maxLength: 16,
+    // the decimal pad of phones has no minus key
+    keyboard: 'default',
   },
   integer: {
     format: (t) => onlyDigits(t),
