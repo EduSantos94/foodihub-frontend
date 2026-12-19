@@ -20,6 +20,8 @@ export interface DataTableProps<T> {
   emptyTitle: string;
   emptyHint?: string;
   actions?: (row: T) => React.ReactNode;
+  /** Inside a Card: no border of its own on wide screens */
+  flat?: boolean;
 }
 
 const ACTIONS_WIDTH = 220;
@@ -29,7 +31,7 @@ const COMPACT_BREAKPOINT = 700;
  * Table (cards below 700px). It has no pages: lists load 10 at a time with `useInfiniteList` and show a
  * `ListFooter` below the table (see docs/SCREENS.md).
  */
-export function DataTable<T>({ columns, rows, rowKey, loading, emptyTitle, emptyHint, actions }: DataTableProps<T>) {
+export function DataTable<T>({ columns, rows, rowKey, loading, emptyTitle, emptyHint, actions, flat }: DataTableProps<T>) {
   const { width: screenWidth } = useWindowDimensions();
   const compact = screenWidth < COMPACT_BREAKPOINT;
   // a right-aligned column followed by a left-aligned one needs some air between them
@@ -68,7 +70,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, emptyTitle, empty
   }
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, flat && styles.flat]}>
       <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ minWidth: '100%' }}>
         <View style={{ minWidth, flexGrow: 1, width: '100%' }}>
           <View style={[styles.row, styles.headRow]}>
@@ -106,6 +108,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, emptyTitle, empty
 
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+  flat: { borderWidth: 0, borderRadius: 0 },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.md },
   headRow: { backgroundColor: colors.bg, borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: space.sm },
   rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },

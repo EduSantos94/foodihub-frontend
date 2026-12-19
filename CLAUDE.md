@@ -37,15 +37,17 @@ Docker image has to be rebuilt to change it. The `VITE_FOODIHUB_API_URL` in `doc
 - `lib/types.ts` holds the API types (keep them in step with `backend/src/types/index.ts`). `lib/theme.ts` holds the colors,
   font and spacing tokens. `lib/format.ts` covers money and number parsing and formatting.
 - `lib/masks.ts` holds the input masks and validation (`phone`, `cnpj` with alphanumeric support, `cpf`, `cep`, `uf`, `date`,
-  `decimal`, `integer`). They mirror the backend's `utils/brazil.ts`. Values go to the API with only digits/alphanumerics.
+  `decimal`, `signedDecimal`, `integer`). They mirror the backend's `utils/brazil.ts`. Values go to the API with only digits/alphanumerics.
 - `components/ui/` provides the primitives: `Page` (frame of every screen), `SearchTable` (search + table + load more),
   `Button`, `TextField`/`SelectField`/`SwitchField`, `Dialog`/`ConfirmDialog`, `DataTable` (becomes cards below 700px),
-  `ListFooter`/`LinkText`, `Card`/`CardGrid`/`StatCard`, `Banner`/`Messages`/badges, and `Cell` (`Primary`/`Secondary`/`Plain`).
+  `ListFooter`/`LinkText`, `Card`/`CardGrid`/`StatCard`/`CardRow`, `Banner`/`Messages`/badges, and `Cell` (`Primary`/`Secondary`/`Plain`).
 - `lib/useInfiniteList.ts` loads a list endpoint 10 at a time (`useSearchList`, `useInfiniteList`, `useDebounced`).
 - `components/ResourcePage.tsx` is a **config-driven CRUD page**. Most simple screens (`suppliers`, `supplies`,
   `categories`, `products`, `customers`, `users`, `stores`) are just a `ResourceConfig` (columns + fields + endpoint).
   Extend it through `rowActions`, `headerActions`, `remote` select options, `lookups`, `noCreate`/`noDelete`.
 - Hand-written screens: `pdv` (point of sale), `sales`, `purchases`, `reports`, `dashboard`, `integrations`,
+  `receivables` ("Recebíveis": aiqfome weekly payouts and card machine receivables, with the payout dialog; the card
+  machine delay and fee are set in `store`),
   and the `IntegrationWebhooksDialog`, `ProductSizesDialog`, `ProductRecipeDialog` ("ficha técnica": cost and suggested
   price, math in `lib/pricing.ts`) components.
 - Spreadsheet import: `lib/spreadsheet.ts` (xlsx) and `lib/csv.ts` parse files in the browser. `components/ImportDialog.tsx`

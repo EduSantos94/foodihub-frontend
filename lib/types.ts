@@ -203,6 +203,12 @@ export interface Store {
   state?: string;
   zip_code?: string;
   active: boolean;
+  /** Card machine: days until a debit sale lands in the bank (D+N) */
+  card_debit_days: number;
+  /** Card machine: debit fee in percent */
+  card_debit_fee_percent: number;
+  card_credit_days: number;
+  card_credit_fee_percent: number;
 }
 
 export type PurchasePaymentStatus = 'pending' | 'partial' | 'paid' | 'cancelled';
@@ -346,4 +352,66 @@ export interface Withdrawal {
   amount: number;
   notes: string | null;
   import_batch_id: string | null;
+}
+
+/** A weekly payout from aiqfome that the store recorded */
+export interface AiqfomePayout {
+  id: string;
+  /** YYYY-MM-DD */
+  paid_on: string;
+  amount: number;
+  notes: string | null;
+}
+
+export type AiqfomeWeekStatus = 'open' | 'pending' | 'late' | 'received';
+
+/** One aiqfome week (Sunday to Saturday) with what the store should get and what arrived */
+export interface AiqfomeWeek {
+  week_start: string;
+  week_end: string;
+  payout_date: string;
+  orders: number;
+  cancelled: number;
+  gross: number;
+  commission: number;
+  received_direct: number;
+  expected: number;
+  payout: AiqfomePayout | null;
+  /** payout.amount - expected; null without a payout */
+  difference: number | null;
+  status: AiqfomeWeekStatus;
+}
+
+export const AIQFOME_WEEK_STATUS_LABEL: Record<AiqfomeWeekStatus, string> = {
+  open: 'Em andamento',
+  pending: 'Aguardando',
+  late: 'Atrasado',
+  received: 'Recebido',
+};
+export const AIQFOME_WEEK_STATUS_TONE: Record<AiqfomeWeekStatus, Tone> = {
+  open: 'neutral', pending: 'warning', late: 'danger', received: 'success',
+};
+
+export type ReceivableSource = 'aiqfome' | 'debit_card' | 'credit_card';
+
+/** Money expected to land on a day: an aiqfome payout or the card sales of one method */
+export interface ReceivableEntry {
+  date: string;
+  source: ReceivableSource;
+  /** Only aiqfome entries */
+  week_start?: string;
+  /** aiqfome: orders of the week; cards: sales */
+  count: number;
+  gross: number;
+  fee: number;
+  net: number;
+  /** Only aiqfome entries: the payout date already passed */
+  late?: boolean;
+}
+
+export interface Receivables {
+  from: string;
+  to: string;
+  entries: ReceivableEntry[];
+  totals: { aiqfome: number; debit_card: number; credit_card: number; total: number };
 }

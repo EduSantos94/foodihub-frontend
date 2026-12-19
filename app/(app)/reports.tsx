@@ -3,11 +3,11 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, errorMessage } from '@/lib/api';
 import { formatBRL, formatDate, formatNumber } from '@/lib/format';
-import { colors, font, space } from '@/lib/theme';
+import { colors, space } from '@/lib/theme';
 import { INTEGRATION_STATUS_LABEL, INTEGRATION_TYPE_LABEL, ReportOverview, STATUS_LABEL, WEBHOOK_EVENT_LABEL } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { Badge, Banner, EmptyState } from '@/components/ui/Feedback';
-import { Card, CardGrid, StatCard } from '@/components/ui/Card';
+import { Card, CardGrid, CardRow, StatCard } from '@/components/ui/Card';
 import { Page } from '@/components/ui/Page';
 
 const DAYS = 14;
@@ -24,16 +24,6 @@ function lastDays(daily: ReportOverview['daily']) {
   }
   return out;
 }
-
-const Row = ({ left, sub, right, tone }: { left: string; sub?: string; right: string; tone?: 'danger' }) => (
-  <View style={styles.row}>
-    <View style={{ flex: 1 }}>
-      <Text style={styles.rowName} numberOfLines={1}>{left}</Text>
-      {sub ? <Text style={styles.hint} numberOfLines={1}>{sub}</Text> : null}
-    </View>
-    <Text style={[styles.rowValue, tone === 'danger' && { color: colors.danger }]}>{right}</Text>
-  </View>
-);
 
 export default function ReportsScreen() {
   const { user } = useAuth();
@@ -102,14 +92,14 @@ export default function ReportsScreen() {
             <Card title="Vendas por status">
               {data.sales_by_status.length === 0 ? <Text style={styles.hint}>Sem vendas no período.</Text> : null}
               {data.sales_by_status.map((s) => (
-                <Row key={s.status} left={STATUS_LABEL[s.status] ?? s.status} sub={`${s.total_sales} venda(s)`} right={formatBRL(s.total_revenue)} />
+                <CardRow key={s.status} title={STATUS_LABEL[s.status] ?? s.status} hint={`${s.total_sales} venda(s)`} value={formatBRL(s.total_revenue)} />
               ))}
             </Card>
 
             <Card title="Produtos mais vendidos">
               {data.top_products.length === 0 ? <Text style={styles.hint}>Sem vendas no período.</Text> : null}
               {data.top_products.map((p) => (
-                <Row key={p.product_id} left={p.name} sub={`${formatNumber(p.total_quantity)} un. em ${p.num_sales} venda(s)`} right={formatBRL(p.total_revenue)} />
+                <CardRow key={p.product_id} title={p.name} hint={`${formatNumber(p.total_quantity)} un. em ${p.num_sales} venda(s)`} value={formatBRL(p.total_revenue)} />
               ))}
             </Card>
           </CardGrid>
@@ -118,18 +108,18 @@ export default function ReportsScreen() {
             <Card title="Produtos com estoque mais baixo">
               {data.low_stock_products.length === 0 ? <Text style={styles.hint}>Nenhum produto ativo.</Text> : null}
               {data.low_stock_products.map((p) => (
-                <Row key={p.id} left={p.name} right={`${formatNumber(p.amount)} un.`} tone={p.amount <= 0 ? 'danger' : undefined} />
+                <CardRow key={p.id} title={p.name} value={`${formatNumber(p.amount)} un.`} tone={p.amount <= 0 ? 'danger' : undefined} />
               ))}
             </Card>
 
             <Card title="Insumos com estoque mais baixo">
               {data.low_stock_supplies.length === 0 ? <Text style={styles.hint}>Nenhum insumo ativo.</Text> : null}
               {data.low_stock_supplies.map((s) => (
-                <Row
+                <CardRow
                   key={s.supply_id}
-                  left={s.name}
-                  sub={s.next_expiry_date ? `Próxima validade: ${formatDate(s.next_expiry_date)}` : undefined}
-                  right={`${formatNumber(s.amount)} ${s.unit_measure}`}
+                  title={s.name}
+                  hint={s.next_expiry_date ? `Próxima validade: ${formatDate(s.next_expiry_date)}` : undefined}
+                  value={`${formatNumber(s.amount)} ${s.unit_measure}`}
                   tone={s.amount <= 0 ? 'danger' : undefined}
                 />
               ))}
@@ -141,26 +131,23 @@ export default function ReportsScreen() {
               <Card title="Integrações">
                 {data.integrations.length === 0 ? <Text style={styles.hint}>Nenhuma integração.</Text> : null}
                 {data.integrations.map((i) => (
-                  <View key={i.integration_id} style={styles.row}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.rowName}>{i.name}</Text>
-                      <Text style={styles.hint}>
-                        {INTEGRATION_TYPE_LABEL[i.type]} · {i.pending_events} evento(s) na fila{i.last_error ? ` · ${i.last_error}` : ''}
-                      </Text>
-                    </View>
-                    <Badge label={INTEGRATION_STATUS_LABEL[i.status]} tone={i.status === 'active' ? 'success' : i.status === 'error' ? 'danger' : 'neutral'} />
-                  </View>
+                  <CardRow
+                    key={i.integration_id}
+                    title={i.name}
+                    hint={`${INTEGRATION_TYPE_LABEL[i.type]} · ${i.pending_events} evento(s) na fila${i.last_error ? ` · ${i.last_error}` : ''}`}
+                    value={<Badge label={INTEGRATION_STATUS_LABEL[i.status]} tone={i.status === 'active' ? 'success' : i.status === 'error' ? 'danger' : 'neutral'} />}
+                  />
                 ))}
               </Card>
 
               <Card title="Webhooks com problema">
                 {data.webhook_errors.length === 0 ? <Text style={styles.hint}>Nenhuma falha de entrega.</Text> : null}
                 {data.webhook_errors.map((w) => (
-                  <Row
+                  <CardRow
                     key={w.id}
-                    left={`${w.integration_name} · ${WEBHOOK_EVENT_LABEL[w.event_type] ?? w.event_type}`}
-                    sub={`${w.attempt_count} tentativa(s)${w.response_status ? ` · HTTP ${w.response_status}` : ''}`}
-                    right={w.status === 'failed' ? 'Falhou' : 'Tentando'}
+                    title={`${w.integration_name} · ${WEBHOOK_EVENT_LABEL[w.event_type] ?? w.event_type}`}
+                    hint={`${w.attempt_count} tentativa(s)${w.response_status ? ` · HTTP ${w.response_status}` : ''}`}
+                    value={w.status === 'failed' ? 'Falhou' : 'Tentando'}
                     tone={w.status === 'failed' ? 'danger' : undefined}
                   />
                 ))}
@@ -176,9 +163,6 @@ export default function ReportsScreen() {
 const styles = StyleSheet.create({
   gap: { marginBottom: space.lg },
   hint: { fontSize: 12, color: colors.muted },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: colors.border },
-  rowName: { fontSize: font.md, fontWeight: '600', color: colors.ink },
-  rowValue: { fontSize: font.md, fontWeight: '700', color: colors.ink },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 140, marginBottom: space.sm },
   barCol: { flex: 1, height: '100%', alignItems: 'center' },
   barTrack: { flex: 1, width: '100%', justifyContent: 'flex-end' },
