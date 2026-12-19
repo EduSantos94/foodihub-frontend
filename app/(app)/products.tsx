@@ -42,7 +42,7 @@ const makeConfig = (openRecipe: (p: Product, reload: () => void) => void): Resou
       render: (p) => (
         <>
           <Plain>{formatBRL(p.price)}</Plain>
-          <LinkText label={costLabel(p)} hint="Abre a ficha técnica do produto" onPress={() => openRecipe(p, ctx.reload)} />
+          <LinkText label={costLabel(p)} hint="Abre a ficha técnica do produto" muted={!p.has_recipe} onPress={() => openRecipe(p, ctx.reload)} />
         </>
       ),
     },

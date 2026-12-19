@@ -33,10 +33,11 @@ export function ListFooter({
 }
 
 /** Text that looks and acts like a link (e.g. a customer's name that opens their history). */
-export function LinkText({ label, onPress, hint }: { label: string; onPress: () => void; hint?: string }) {
+/** `muted`: a quiet link that does not compete with the row (e.g. "ficha técnica" on a product without one) */
+export function LinkText({ label, onPress, hint, muted }: { label: string; onPress: () => void; hint?: string; muted?: boolean }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="link" accessibilityHint={hint} hitSlop={4} style={styles.linkBox}>
-      {({ hovered }: any) => <Text style={[styles.link, hovered && styles.linkHover]}>{label}</Text>}
+      {({ hovered }: any) => <Text style={[styles.link, muted && styles.linkMuted, hovered && styles.linkHover]}>{label}</Text>}
     </Pressable>
   );
 }
@@ -46,5 +47,6 @@ const styles = StyleSheet.create({
   text: { fontSize: font.sm, color: colors.muted },
   linkBox: { alignSelf: 'flex-start' },
   link: { fontSize: font.md, color: colors.primary, fontWeight: '600' },
+  linkMuted: { fontSize: font.sm, color: colors.muted, fontWeight: '400' },
   linkHover: { textDecorationLine: 'underline' },
 });
