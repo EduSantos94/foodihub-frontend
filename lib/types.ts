@@ -359,6 +359,32 @@ export interface ReportOverview {
   webhook_errors: { id: string; integration_name: string; event_type: string; status: string; attempt_count: number; response_status?: number; created_at: string }[];
 }
 
+/** GET /api/reports/profit: estimated profit of a period (rules in ../backend/docs/FOODIHUB_CONTEXT.md) */
+export interface ProfitReport {
+  from: string;
+  to: string;
+  summary: {
+    sales: number;
+    revenue: number;
+    cost: number;
+    /** Revenue of the items that have a cost */
+    revenue_with_cost: number;
+    /** Revenue with no known cost (no ficha técnica, aiqfome orders without items): profit is overstated by its cost */
+    revenue_without_cost: number;
+    marketplace_fees: number;
+    /** Estimate with the store's current card fees */
+    card_fees: number;
+    profit: number;
+    margin_percent: number | null;
+    /** Margin of the products that have a cost */
+    products_margin_percent: number | null;
+  };
+  /** Top 15: products with a cost first, then by profit (fees left out) */
+  by_product: { product_id: string; name: string; quantity: number; revenue: number; cost: number; profit: number; margin_percent: number | null; has_cost: boolean }[];
+  /** The 6 months ending in the month of `to`, oldest first; month is "YYYY-MM" and fees = marketplace + card */
+  by_month: { month: string; revenue: number; cost: number; fees: number; profit: number }[];
+}
+
 /** Owner withdrawal (pró-labore): money the owners take out of the store */
 export interface Withdrawal {
   id: string;

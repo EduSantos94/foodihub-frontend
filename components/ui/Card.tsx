@@ -114,12 +114,15 @@ interface RowProps {
   tone?: Tone;
   /** Shown next to the title (e.g. a Badge) */
   badge?: React.ReactNode;
+  /** Below the value: text (e.g. a margin), or a node such as a Badge */
+  valueHint?: React.ReactNode;
   /** A group heading (e.g. a date) above the rows that follow */
   heading?: boolean;
 }
 
 /** One line of a list inside a Card: name, hint and a value on the right (reports, receivables). */
-export function CardRow({ title, hint, value, tone = 'default', badge, heading }: RowProps) {
+export function CardRow({ title, hint, value, tone = 'default', badge, valueHint, heading }: RowProps) {
+  const right = typeof value === 'string' ? <Text style={[styles.rowValue, { color: TONE_COLOR[tone] }]}>{value}</Text> : value;
   return (
     <View style={[styles.row, heading && styles.rowHeading]}>
       <View style={styles.rowMain}>
@@ -129,9 +132,16 @@ export function CardRow({ title, hint, value, tone = 'default', badge, heading }
           </Text>
           {badge}
         </View>
-        {hint ? <Text style={styles.hint} numberOfLines={1}>{hint}</Text> : null}
+        {hint ? <Text style={styles.hint} numberOfLines={2}>{hint}</Text> : null}
       </View>
-      {typeof value === 'string' ? <Text style={[styles.rowValue, { color: TONE_COLOR[tone] }]}>{value}</Text> : value}
+      {valueHint ? (
+        <View style={styles.rowEnd}>
+          {right}
+          {typeof valueHint === 'string' ? <Text style={styles.hint}>{valueHint}</Text> : valueHint}
+        </View>
+      ) : (
+        right
+      )}
     </View>
   );
 }
@@ -159,6 +169,7 @@ const styles = StyleSheet.create({
   rowTitleLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
   rowTitle: { fontSize: font.md, fontWeight: '600', color: colors.ink, flexShrink: 1 },
   rowTitleHeading: { fontWeight: '700' },
+  rowEnd: { alignItems: 'flex-end', gap: 2 },
   rowValue: { fontSize: font.md, fontWeight: '700' },
   spinner: { alignSelf: 'flex-start', marginVertical: space.sm },
 });

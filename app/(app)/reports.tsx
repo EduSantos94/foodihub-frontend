@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge, Banner, EmptyState } from '@/components/ui/Feedback';
 import { Card, CardGrid, CardRow, StatCard } from '@/components/ui/Card';
 import { Page } from '@/components/ui/Page';
+import { ProfitReport } from '@/components/ProfitReport';
 
 const DAYS = 14;
 
@@ -31,6 +32,7 @@ export default function ReportsScreen() {
   const [data, setData] = useState<ReportOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -58,9 +60,20 @@ export default function ReportsScreen() {
   return (
     <Page
       title="Relatórios"
-      subtitle={`Resumo dos últimos ${data?.period_days ?? 30} dias. Vendas canceladas não entram no faturamento.`}
-      actions={<Button label="Atualizar" variant="secondary" onPress={load} disabled={loading} />}
+      subtitle={`Lucro estimado do período escolhido e resumo dos últimos ${data?.period_days ?? 30} dias. Vendas canceladas não entram no faturamento.`}
+      actions={
+        <Button
+          label="Atualizar"
+          variant="secondary"
+          onPress={() => {
+            load();
+            setRefreshKey((k) => k + 1);
+          }}
+          disabled={loading}
+        />
+      }
     >
+      <ProfitReport refreshKey={refreshKey} />
 
       {error ? <View style={styles.gap}><Banner message={error} /></View> : null}
       {loading && !data ? <ActivityIndicator color={colors.primary} /> : null}
@@ -68,7 +81,7 @@ export default function ReportsScreen() {
       {data ? (
         <>
           <CardGrid min={180}>
-            <StatCard label="Faturamento" value={formatBRL(data.summary.total_revenue)} />
+            <StatCard label={`Faturamento (${data.period_days} dias)`} value={formatBRL(data.summary.total_revenue)} />
             <StatCard label="Vendas" value={formatNumber(data.summary.total_sales)} />
             <StatCard label="Ticket médio" value={formatBRL(data.summary.avg_ticket)} />
             <StatCard label="Canceladas" value={formatNumber(data.summary.cancelled_sales)} />

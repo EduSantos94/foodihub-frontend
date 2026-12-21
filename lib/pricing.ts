@@ -12,8 +12,8 @@ export const suggestedPrice = (cost: number, markup: number): number => round(co
 /** Share of the price that is profit, in percent: price 10 and cost 4 → 60. Null without a price. */
 export const marginPercent = (price: number, cost: number): number | null => (price > 0 ? round(((price - cost) / price) * 100, 1) : null);
 
-/** "60%" or "—" */
-export const formatPercent = (value: number | null): string => (value === null ? '—' : `${String(value).replace('.', ',')}%`);
+/** "60%", "12,3%" (1 decimal) or "—" */
+export const formatPercent = (value: number | null): string => (value === null ? '—' : `${String(round(value, 1)).replace('.', ',')}%`);
 
 // Price modes (see ../backend/docs/FOODIHUB_CONTEXT.md). Mirrors the backend rule, so the PDV cart shows the price
 // the sale will save.

@@ -46,7 +46,8 @@ Docker image has to be rebuilt to change it. The `VITE_FOODIHUB_API_URL` in `doc
   `categories`, `products`, `customers`, `users`, `stores`) are just a `ResourceConfig` (columns + fields + endpoint).
   Extend it through `rowActions`, `headerActions`, `remote` select options, `lookups`, `noCreate`/`noDelete`, and a
   field's `showIf` or `help` as a function of the form values.
-- Hand-written screens: `pdv` (point of sale), `sales`, `purchases`, `reports`, `dashboard`, `integrations`,
+- Hand-written screens: `pdv` (point of sale), `sales`, `purchases`, `reports` (on top, `components/ProfitReport.tsx`:
+  estimated profit of a chosen period from `GET /api/reports/profit`, by month and by product), `dashboard`, `integrations`,
   `receivables` ("Recebíveis": aiqfome weekly payouts and card machine receivables, with the payout dialog; the card
   machine delay and fee are set in `store`),
   and the `IntegrationWebhooksDialog`, `ProductSizesDialog`, `ProductRecipeDialog` ("ficha técnica": cost and suggested

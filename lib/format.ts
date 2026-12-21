@@ -63,6 +63,14 @@ export const addDaysISO = (date: string, days: number): string => {
   return isoDate(new Date(y, m - 1, d + days));
 };
 
+/** "2026-12-21" -> "2026-12-01" */
+export const monthStartISO = (date: string): string => `${date.slice(0, 7)}-01`;
+
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/** "2026-12" or "2026-12-21" -> "dez/2026" */
+export const formatMonth = (value: string): string => `${MONTHS[Number(value.slice(5, 7)) - 1]}/${value.slice(0, 4)}`;
+
 /** "2026-12-23" -> "23/12" */
 export const formatDayMonth = (value: string): string => formatDate(value).slice(0, 5);
 
