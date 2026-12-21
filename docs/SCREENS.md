@@ -30,7 +30,14 @@ resto. Modelo: `app/(app)/suppliers.tsx`. Uma busca vinda de fora (link com `?q=
 
 Um link numa célula que abre um diálogo (o nome do cliente, o custo do produto) usa `makeConfig(abrir)` com `useMemo`
 na tela; as colunas recebem `(lookups, ctx)`, e `ctx.reload` recarrega a lista depois que o diálogo salva. Modelo:
-`app/(app)/products.tsx`.
+`app/(app)/products.tsx`, onde a coluna "Preço e custo" abre a ficha técnica (`ProductRecipeDialog`) e, nos produtos
+com preço por quantidade, as faixas de atacado (`ProductPriceTiersDialog`). Uma ajuda que muda com o formulário (a do
+preço muda com o "Tipo de preço") é um `help` em forma de função.
+
+**PDV e preço do produto.** O preço de cada linha do carrinho sai de `unitPriceFor` (`lib/pricing.ts`), a mesma regra
+do backend: no preço combinado o PDV pede o valor num diálogo ao adicionar, a linha pode ser tocada para mudar e o item
+vai com `unit_price`; no atacado a faixa vale pela soma do produto na venda (todos os tamanhos) e a linha mostra
+"atacado: R$ 9,00 cada".
 
 **Tela escrita à mão** (com fluxo próprio). Modelo: `app/(app)/purchases.tsx`.
 

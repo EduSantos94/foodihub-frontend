@@ -44,12 +44,18 @@ Docker image has to be rebuilt to change it. The `VITE_FOODIHUB_API_URL` in `doc
 - `lib/useInfiniteList.ts` loads a list endpoint 10 at a time (`useSearchList`, `useInfiniteList`, `useDebounced`).
 - `components/ResourcePage.tsx` is a **config-driven CRUD page**. Most simple screens (`suppliers`, `supplies`,
   `categories`, `products`, `customers`, `users`, `stores`) are just a `ResourceConfig` (columns + fields + endpoint).
-  Extend it through `rowActions`, `headerActions`, `remote` select options, `lookups`, `noCreate`/`noDelete`.
+  Extend it through `rowActions`, `headerActions`, `remote` select options, `lookups`, `noCreate`/`noDelete`, and a
+  field's `showIf` or `help` as a function of the form values.
 - Hand-written screens: `pdv` (point of sale), `sales`, `purchases`, `reports`, `dashboard`, `integrations`,
   `receivables` ("Recebíveis": aiqfome weekly payouts and card machine receivables, with the payout dialog; the card
   machine delay and fee are set in `store`),
   and the `IntegrationWebhooksDialog`, `ProductSizesDialog`, `ProductRecipeDialog` ("ficha técnica": cost and suggested
-  price, math in `lib/pricing.ts`) components.
+  price, math in `lib/pricing.ts`) and `ProductPriceTiersDialog` (wholesale tiers, `PUT /api/products/:id/price-tiers`)
+  components.
+- Price modes (`Product.price_mode`): `fixed`, `open` ("preço combinado": the PDV asks the price when the product is
+  added, the cart line can be tapped to change it, and the item is sent with `unit_price`, the one case where the client
+  sends a price) and `tiered` (wholesale: the tier is picked by the quantity of the product summed over the whole sale,
+  all sizes). `unitPriceFor` in `lib/pricing.ts` mirrors the backend rule, so the cart shows the price the sale saves.
 - Spreadsheet import: `lib/spreadsheet.ts` (xlsx) and `lib/csv.ts` parse files in the browser. `components/ImportDialog.tsx`
   maps columns to fields and calls the API with `dry_run: true` first, then for real.
 

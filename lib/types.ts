@@ -12,6 +12,23 @@ export interface Product {
   has_recipe: boolean;
   /** Recipe cost of one unit; null without a recipe or when a supply was never purchased */
   cost: number | null;
+  /** fixed: always `price`; open: agreed at the sale (`price` is a suggestion); tiered: wholesale tiers by quantity */
+  price_mode: PriceMode;
+  /** Wholesale tiers sorted by `min_quantity` (used only when `price_mode` is tiered) */
+  price_tiers: PriceTier[];
+}
+
+export type PriceMode = 'fixed' | 'open' | 'tiered';
+export const PRICE_MODE_LABEL: Record<PriceMode, string> = {
+  fixed: 'Preço fixo',
+  open: 'Preço combinado na venda',
+  tiered: 'Preço por quantidade (atacado)',
+};
+
+/** From `min_quantity` units of the product in one sale, each costs `unit_price` */
+export interface PriceTier {
+  min_quantity: number;
+  unit_price: number;
 }
 
 /** One supply of a product recipe, with the price of its last purchase */

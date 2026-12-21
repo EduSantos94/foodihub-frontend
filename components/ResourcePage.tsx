@@ -21,7 +21,8 @@ export interface FieldDef {
   type?: 'text' | 'textarea' | 'decimal' | 'integer' | 'select' | 'switch' | 'email' | 'password';
   required?: boolean;
   placeholder?: string;
-  help?: string;
+  /** Help under the field; a function makes it follow the form (e.g. the price help changes with the price type) */
+  help?: string | ((values: Values) => string | undefined);
   maxLength?: number;
   /** Input mask (phone, cnpj, cpf, cep, uf, ...): see lib/masks.ts. Decimal/integer fields get theirs automatically */
   mask?: MaskName;
@@ -361,8 +362,9 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
           </View>
         ) : null}
         {visibleFields.map((f) => {
+          const help = typeof f.help === 'function' ? f.help(values) : f.help;
           if (f.type === 'switch') {
-            return <SwitchField key={f.key} label={f.label} help={f.help} value={Boolean(values[f.key])} onChange={(v) => setValue(f.key, v)} />;
+            return <SwitchField key={f.key} label={f.label} help={help} value={Boolean(values[f.key])} onChange={(v) => setValue(f.key, v)} />;
           }
           if (f.type === 'select') {
             return (
@@ -370,7 +372,7 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
                 key={f.key}
                 label={f.label}
                 required={f.required}
-                help={f.help}
+                help={help}
                 error={errors[f.key]}
                 value={String(values[f.key] ?? '')}
                 onChange={(v) => setValue(f.key, v)}
@@ -383,7 +385,7 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
               key={f.key}
               label={f.label}
               required={f.required}
-              help={f.help}
+              help={help}
               error={errors[f.key]}
               placeholder={f.placeholder}
               maxLength={f.maxLength}

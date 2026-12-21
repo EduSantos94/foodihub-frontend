@@ -3,7 +3,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, Vi
 import { api, errorMessage } from '@/lib/api';
 import { useDebounced } from '@/lib/useInfiniteList';
 import { CustomerPicker } from '@/components/CustomerPicker';
-import { formatBRL, parseDecimal } from '@/lib/format';
+import { formatBRL, isCents, parseDecimal, toInputNumber } from '@/lib/format';
+import { priceModeSummary, tierFor, unitPriceFor } from '@/lib/pricing';
 import { colors, DESKTOP_BREAKPOINT, font, radius, space } from '@/lib/theme';
 import { Customer, DELIVERY_LABEL, DeliveryType, PDV_PAYMENT_LABEL, PaymentMethod, Product, ProductSize } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
@@ -19,6 +20,8 @@ interface CartLine {
   sizeId?: string;
   sizeName?: string;
   qty: number;
+  /** Price agreed at the sale, for an "open" product */
+  price?: number;
 }
 const lineKey = (productId: string, sizeId?: string) => `${productId}:${sizeId ?? ''}`;
 
@@ -41,6 +44,8 @@ export default function PdvScreen() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [picking, setPicking] = useState<{ product: Product; sizes: ProductSize[] } | null>(null);
   const [checkingId, setCheckingId] = useState<string | null>(null);
+  // the price of an "open" product: asked when it is added (`size`), or changed on a cart line (`lineKey`)
+  const [pricing, setPricing] = useState<{ product: Product; size?: ProductSize; lineKey?: string; text: string; error?: string } | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [deliveryType, setDeliveryType] = useState<DeliveryType>('takeout');
   const [address, setAddress] = useState('');
@@ -76,7 +81,16 @@ export default function PdvScreen() {
 
   const lines = cart;
   const inCartOf = (productId: string) => cart.filter((l) => l.product.id === productId).reduce((sum, l) => sum + l.qty, 0);
-  const subtotal = lines.reduce((sum, l) => sum + Number(l.product.price) * l.qty, 0);
+  /** The tier of a "tiered" product counts every line of it in the sale */
+  const unitPrice = (l: CartLine) => unitPriceFor(l.product, inCartOf(l.product.id), l.price);
+  const subtotal = lines.reduce((sum, l) => sum + unitPrice(l) * l.qty, 0);
+  /** "R$ 18,00", plus the agreed price (tap to change) or the wholesale price when a tier applies */
+  const lineDetail = (l: CartLine) => {
+    const total = formatBRL(unitPrice(l) * l.qty);
+    if (l.price !== undefined) return `${total} · ${formatBRL(l.price)} cada (alterar)`;
+    const tier = l.product.price_mode === 'tiered' ? tierFor(l.product.price_tiers ?? [], inCartOf(l.product.id)) : undefined;
+    return tier ? `${total} · atacado: ${formatBRL(tier.unit_price)} cada` : total;
+  };
   const discount = discountText.trim() === '' ? 0 : parseDecimal(discountText);
   const discountInvalid = Number.isNaN(discount) || discount < 0 || discount > subtotal;
   const total = subtotal - (discountInvalid ? 0 : discount);
@@ -93,17 +107,30 @@ export default function PdvScreen() {
     });
   };
 
-  const addToCart = (product: Product, size?: ProductSize) => {
+  const addToCart = (product: Product, size?: ProductSize, price?: number) => {
     setSuccess(null);
     setPicking(null);
+    const key = lineKey(product.id, size?.id);
+    if (product.price_mode === 'open' && price === undefined && !cart.some((l) => l.key === key)) {
+      return setPricing({ product, size, text: Number(product.price) > 0 ? toInputNumber(product.price) : '' });
+    }
     setCart((prev) => {
-      const key = lineKey(product.id, size?.id);
       const total = prev.filter((l) => l.product.id === product.id).reduce((sum, l) => sum + l.qty, 0);
       if (total >= Number(product.amount)) return prev;
       const existing = prev.find((l) => l.key === key);
       if (existing) return prev.map((l) => (l.key === key ? { ...l, qty: l.qty + 1 } : l));
-      return [...prev, { key, product, sizeId: size?.id, sizeName: size?.name, qty: 1 }];
+      return [...prev, { key, product, sizeId: size?.id, sizeName: size?.name, qty: 1, price }];
     });
+  };
+
+  const confirmPrice = () => {
+    if (!pricing) return;
+    const price = parseDecimal(pricing.text);
+    if (!(price > 0) || !isCents(price)) return setPricing({ ...pricing, error: 'Informe um preço maior que zero, com até 2 casas decimais.' });
+    const { lineKey: key } = pricing;
+    setPricing(null);
+    if (key) setCart((prev) => prev.map((l) => (l.key === key ? { ...l, price } : l)));
+    else addToCart(pricing.product, pricing.size, price);
   };
 
   /** Products with active sizes ask which one; the others go straight to the cart. */
@@ -141,7 +168,7 @@ export default function PdvScreen() {
     setSaving(true);
     try {
       const res = await api.post('/api/sales', {
-        items: lines.map((l) => ({ product_id: l.product.id, product_size_id: l.sizeId, quantity: l.qty })),
+        items: lines.map((l) => ({ product_id: l.product.id, product_size_id: l.sizeId, quantity: l.qty, unit_price: l.price })),
         customer_id: customer?.id,
         delivery_type: deliveryType,
         delivery_address: deliveryType === 'delivery' ? address.trim() : undefined,
@@ -197,7 +224,8 @@ export default function PdvScreen() {
                 <Text style={styles.tileName} numberOfLines={2}>
                   {p.name}
                 </Text>
-                <Text style={styles.tilePrice}>{formatBRL(p.price)}</Text>
+                <Text style={styles.tilePrice}>{p.price_mode === 'open' ? 'Preço combinado' : formatBRL(p.price)}</Text>
+                {p.price_mode === 'tiered' && p.price_tiers?.length ? <Text style={styles.lineSub}>{priceModeSummary(p)}</Text> : null}
                 <Text style={[styles.tileStock, out && { color: colors.danger }]}>{out ? 'Sem estoque' : `${stock} em estoque`}</Text>
                 {inCart > 0 ? (
                   <View style={styles.qtyBadge}>
@@ -220,13 +248,19 @@ export default function PdvScreen() {
       ) : (
         lines.map((line) => (
           <View key={line.key} style={styles.line}>
-            <View style={{ flex: 1 }}>
+            <Pressable
+              style={{ flex: 1 }}
+              disabled={line.price === undefined}
+              onPress={() => setPricing({ product: line.product, lineKey: line.key, text: toInputNumber(line.price) })}
+              accessibilityRole={line.price === undefined ? undefined : 'button'}
+              accessibilityHint={line.price === undefined ? undefined : 'Altera o preço combinado'}
+            >
               <Text style={styles.lineName} numberOfLines={1}>
                 {line.product.name}
                 {line.sizeName ? ` (${line.sizeName})` : ''}
               </Text>
-              <Text style={styles.lineSub}>{formatBRL(Number(line.product.price) * line.qty)}</Text>
-            </View>
+              <Text style={styles.lineSub}>{lineDetail(line)}</Text>
+            </Pressable>
             <Button label="−" variant="secondary" small onPress={() => changeQty(line, -1)} />
             <Text style={styles.qty}>{line.qty}</Text>
             <Button label="+" variant="secondary" small disabled={inCartOf(line.product.id) >= Number(line.product.amount)} onPress={() => changeQty(line, 1)} />
@@ -311,6 +345,30 @@ export default function PdvScreen() {
           {checkout}
         </>
       )}
+
+      <Dialog
+        visible={pricing !== null}
+        title={pricing ? `Preço — ${pricing.product.name}` : ''}
+        onClose={() => setPricing(null)}
+        width={360}
+        footer={
+          <>
+            <Button label="Cancelar" variant="secondary" onPress={() => setPricing(null)} />
+            <Button label={pricing?.lineKey ? 'Salvar' : 'Adicionar'} onPress={confirmPrice} />
+          </>
+        }
+      >
+        <TextField
+          label="Preço combinado de cada (R$)"
+          mask="decimal"
+          required
+          value={pricing?.text ?? ''}
+          onChangeText={(text) => pricing && setPricing({ ...pricing, text, error: undefined })}
+          onSubmit={confirmPrice}
+          placeholder="0,00"
+          error={pricing?.error}
+        />
+      </Dialog>
 
       <Dialog visible={picking !== null} title={picking ? `Tamanho — ${picking.product.name}` : ''} onClose={() => setPicking(null)} width={420}>
         {picking?.sizes.map((size) => (

@@ -10,6 +10,9 @@ export const formatNumber = (value: number | string | null | undefined): string 
 /** Accepts "12,5" and "12.5". Returns NaN when it is not a number. */
 export const parseDecimal = (text: string): number => Number(text.trim().replace(',', '.'));
 
+/** A money amount with at most 2 decimals (7,5 and 7,50 yes; 7,505 no) */
+export const isCents = (n: number): boolean => Number.isFinite(n) && Math.abs(Math.round(n * 100) - n * 100) < 1e-6;
+
 export const toInputNumber = (value: number | string | null | undefined): string =>
   value === null || value === undefined ? '' : String(value).replace('.', ',');
 
