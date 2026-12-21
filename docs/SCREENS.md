@@ -66,7 +66,7 @@ const source = useSearchList<Sale>('/api/sales', { filters: { status: status || 
 - `source.list.extra` traz os campos da resposta além de `data` e `pagination`, como o `summary` do histórico do cliente.
 
 **Tela sem lista** (perfil, loja, relatórios): a `Page` com `Card`s, `CardGrid` para pôr cards lado a lado e `StatCard`
-para números; `Messages` para os avisos. Um formulário fica num `Card narrow`.
+para números; `Messages` para os avisos. Um formulário fica num `Card narrow`. Modelo: o lucro dos relatórios (`components/ProfitReport.tsx`), com o seletor de período (`monthStartISO`, `addDaysISO` e `parseDateBR` de `lib/format.ts`) e `CardRow` com `valueHint` (a margem, ou um `Badge`, abaixo do valor).
 
 **Lista dentro de um diálogo** (o histórico do cliente): `useInfiniteList` mais `ListFooter`. O diálogo rola por
 conta própria, então o botão "Carregar mais" é quem carrega.

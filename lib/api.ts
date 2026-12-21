@@ -61,6 +61,8 @@ const API_MESSAGES: Record<string, string> = {
   'A payout is already registered for this week': 'Já existe um repasse registrado para esta semana.',
   'Payout not found': 'Repasse não encontrado.',
   'week_start must be a Sunday': 'A semana precisa começar num domingo.',
+  'from must not be after to': 'A data inicial precisa ser antes da final.',
+  'Period too long (max 366 days)': 'O período pode ter no máximo 366 dias.',
 };
 
 /** Messages that carry a name: [pattern, Portuguese text with $1] */
