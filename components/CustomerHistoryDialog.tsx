@@ -4,13 +4,16 @@ import { api, errorMessage } from '@/lib/api';
 import { formatBRL, formatDateTime, fullName, recordLabel } from '@/lib/format';
 import { formatCpf, formatPhone } from '@/lib/masks';
 import { colors, font, space } from '@/lib/theme';
-import { Customer, CustomerOrderSummary, PAYMENT_STATUS_LABEL, PAYMENT_STATUS_TONE, Sale, STATUS_LABEL, STATUS_TONE } from '@/lib/types';
+import { Customer, CustomerOrderSummary, PAYMENT_LABEL, PAYMENT_STATUS_LABEL, PAYMENT_STATUS_TONE, Sale, STATUS_LABEL, STATUS_TONE } from '@/lib/types';
 import { useInfiniteList } from '@/lib/useInfiniteList';
 import { Button } from './ui/Button';
 import { Badge, Banner, EmptyState } from './ui/Feedback';
-import { CardGrid, StatCard } from './ui/Card';
+import { CardGrid, CardRow, StatCard } from './ui/Card';
 import { ListFooter } from './ui/ListFooter';
 import { Dialog } from './ui/Modal';
+
+const CHANNEL_LABEL: Record<string, string> = { store: 'Balcão', aiqfome: 'aiqfome', ifood: 'iFood' };
+const times = (n: number) => `${n} pedido${n > 1 ? 's' : ''}`;
 
 const dateOnly = (v: string | null) => (v ? new Date(v).toLocaleDateString('pt-BR') : '—');
 const daysSince = (v: string | null) => (v ? Math.floor((Date.now() - new Date(v).getTime()) / 86_400_000) : null);
@@ -92,6 +95,28 @@ export function CustomerHistoryDialog({ customerId, onClose, actions }: Props) {
         </CardGrid>
       ) : null}
 
+      {summary && summary.orders > 0 ? (
+        <View style={styles.gap}>
+          <Text style={styles.section}>Como compra</Text>
+          <Text style={styles.line}>
+            {`Canal: ${summary.channels.map((c) => `${CHANNEL_LABEL[c.channel] ?? c.channel} (${times(c.orders)}, ${formatBRL(c.total)})`).join(' · ')}`}
+          </Text>
+          <Text style={styles.line}>
+            {`Pagamento: ${summary.payment_methods.map((p) => `${PAYMENT_LABEL[p.method] ?? p.method} (${p.orders})`).join(' · ')}`}
+          </Text>
+          {summary.top_products.length > 0 ? (
+            <>
+              <Text style={[styles.section, styles.sub]}>Mais comprados</Text>
+              {summary.top_products.map((p) => (
+                <CardRow key={p.product_id} title={p.name} hint={`em ${times(p.orders)}`} value={`${p.quantity} un.`} />
+              ))}
+            </>
+          ) : (
+            <Text style={styles.muted}>Os pedidos deste cliente não têm produtos registrados (ex.: pedidos do aiqfome importados sem itens).</Text>
+          )}
+        </View>
+      ) : null}
+
       <Text style={styles.section}>Pedidos</Text>
       {orders.error ? <View style={styles.gap}><Banner message={orders.error} /></View> : null}
       {orders.loading ? (
@@ -141,6 +166,7 @@ const styles = StyleSheet.create({
   muted: { fontSize: font.sm, color: colors.muted },
   badge: { marginTop: space.xs, alignSelf: 'flex-start' },
   section: { fontSize: font.md, fontWeight: '700', color: colors.ink, marginBottom: space.xs },
+  sub: { marginTop: space.sm },
   order: { flexDirection: 'row', gap: space.md, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
   orderMain: { flex: 1, minWidth: 0 },
   orderTitle: { fontSize: font.md, fontWeight: '600', color: colors.ink },

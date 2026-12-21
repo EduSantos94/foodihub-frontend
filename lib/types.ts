@@ -111,6 +111,11 @@ export interface CustomerOrderSummary {
   average_ticket: number;
   first_order_at: string | null;
   last_order_at: string | null;
+  /** `store` (counter/PDV) or an integration origin such as `aiqfome` */
+  channels: { channel: string; orders: number; total: number }[];
+  payment_methods: { method: PaymentMethod; orders: number }[];
+  /** Up to 5, by quantity (only orders with items) */
+  top_products: { product_id: string; name: string; quantity: number; orders: number }[];
 }
 
 export type SaleStatus = 'pending' | 'preparing' | 'ready' | 'delivered' | 'cancelled';
