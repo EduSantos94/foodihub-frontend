@@ -7,6 +7,7 @@ import { maskCnpj } from '@/lib/cnpj';
 import { formatPhone } from '@/lib/masks';
 import { Plain, Primary, Secondary } from '@/components/ui/Cell';
 import { LinkText } from '@/components/ui/ListFooter';
+import { router } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, errorMessage } from '@/lib/api';
 import { formatBRL, formatDateTime, formatNumber } from '@/lib/format';
@@ -31,6 +32,7 @@ const makeConfig = (currentStoreId: string | null, enter: (s: Store) => void): R
           <Primary>{s.name}</Primary>
           <Secondary>{maskCnpj(s.document)}</Secondary>
           {s.id === currentStoreId ? null : <LinkText label="Entrar na loja" hint="Ver e alterar esta loja como administrador dela" onPress={() => enter(s)} />}
+          <LinkText label="Ver histórico" hint="Acessos do administrador da plataforma a esta loja" muted onPress={() => router.push({ pathname: '/access-history', params: { store_id: s.id } } as any)} />
         </>
       ),
     },

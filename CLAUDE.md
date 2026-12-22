@@ -35,7 +35,8 @@ Docker image has to be rebuilt to change it. The `VITE_FOODIHUB_API_URL` in `doc
   Support access: a platform admin can "Entrar na loja" from `stores`; `enterStore(id)`/`exitStore()` swap the token and user
   (`POST /api/admin/stores/:id/enter` and `/exit`) and open the dashboard. `storeId` (read from the JWT payload) keys the
   `(app)` layout, so switching stores remounts every screen. While `user.acting_as` is set, `components/ActingAsBanner.tsx`
-  shows a fixed strip with "Voltar para minha loja".
+  shows a fixed strip with "Voltar para minha loja". `access-history` ("Histórico de acessos", platform only) lists those
+  entries and changes from `GET /api/admin/audit-logs`, filtered by store (`?store_id=`, linked from each store row).
 - `lib/api.ts` provides the axios instance with the bearer token, `listPage()` for paginated endpoints, and `errorMessage()`
   (shows the API's `error` field in Portuguese UI).
 - `lib/types.ts` holds the API types (keep them in step with `backend/src/types/index.ts`). `lib/theme.ts` holds the colors,
