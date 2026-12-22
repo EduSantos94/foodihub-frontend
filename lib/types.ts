@@ -291,6 +291,9 @@ export type PurchasePaymentMethod = 'cash' | 'credit_card' | 'debit_card' | 'ban
 export interface PurchaseItem {
   id: string;
   supply_id: string;
+  /** Only in the details: the supply's current name and unit */
+  supply_name?: string | null;
+  unit_measure?: string | null;
   quantity: number;
   unit_price: number;
   total_price: number;

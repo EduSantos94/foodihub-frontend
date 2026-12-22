@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
-import { api, errorMessage, listPage } from '@/lib/api';
+import { api, errorMessage } from '@/lib/api';
 import { useSearchList } from '@/lib/useInfiniteList';
 import { formatBRL, formatDate, formatNumber, parseDateBR, parseDecimal, recordLabel as purchaseLabel, todayBR } from '@/lib/format';
 import { colors, font, radius, space } from '@/lib/theme';
+import { formatPhone } from '@/lib/masks';
 import {
   Purchase, PURCHASE_PAYMENT_LABEL, PURCHASE_PAYMENT_STATUS_LABEL, PURCHASE_PAYMENT_STATUS_TONE, PurchasePaymentMethod, Supplier, Supply,
 } from '@/lib/types';
@@ -15,15 +16,16 @@ import { SelectField, SwitchField, TextField } from '@/components/ui/Inputs';
 import { ConfirmDialog, Dialog } from '@/components/ui/Modal';
 import { Page } from '@/components/ui/Page';
 import { SearchTable } from '@/components/ui/SearchTable';
+import { SearchPicker } from '@/components/SearchPicker';
 
 interface Line {
-  supply_id: string;
+  supply: Supply | null;
   quantity: string;
   unit_price: string;
   batch_number: string;
   expiry_date: string;
 }
-const emptyLine = (): Line => ({ supply_id: '', quantity: '', unit_price: '', batch_number: '', expiry_date: '' });
+const emptyLine = (): Line => ({ supply: null, quantity: '', unit_price: '', batch_number: '', expiry_date: '' });
 const lineTotal = (l: Line) => {
   const q = parseDecimal(l.quantity);
   const p = parseDecimal(l.unit_price);
@@ -37,16 +39,13 @@ export default function PurchasesScreen() {
 
   const source = useSearchList<Purchase>('/api/purchases', { fallbackError: 'Não foi possível carregar as compras.' });
   const { list } = source;
-  // options of the "new purchase" form
-  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [supplies, setSupplies] = useState<Supply[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   // new purchase dialog
   const [open, setOpen] = useState(false);
-  const [supplierId, setSupplierId] = useState('');
+  const [supplier, setSupplier] = useState<Supplier | null>(null);
   const [date, setDate] = useState(todayBR());
   const [number, setNumber] = useState('');
   const [invoice, setInvoice] = useState('');
@@ -62,17 +61,10 @@ export default function PurchasesScreen() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
-  const supplyById = useMemo(() => new Map(supplies.map((s) => [s.id, s])), [supplies]);
-
-  useEffect(() => {
-    listPage<Supplier>('/api/suppliers', 1, 100).then((r) => setSuppliers(r.data.filter((s) => s.active))).catch(() => undefined);
-    listPage<Supply>('/api/supplies', 1, 100).then((r) => setSupplies(r.data.filter((s) => s.active))).catch(() => undefined);
-  }, []);
-
   const total = lines.reduce((sum, l) => sum + lineTotal(l), 0);
 
   const openForm = () => {
-    setSupplierId('');
+    setSupplier(null);
     setDate(todayBR());
     setNumber('');
     setInvoice('');
@@ -88,14 +80,14 @@ export default function PurchasesScreen() {
 
   const save = async () => {
     setFormError(null);
-    if (!supplierId) return setFormError('Escolha o fornecedor.');
+    if (!supplier) return setFormError('Escolha o fornecedor.');
     const purchaseDate = parseDateBR(date);
     if (!purchaseDate) return setFormError('Data da compra inválida. Use DD/MM/AAAA.');
 
     const items: Record<string, unknown>[] = [];
     for (const [i, l] of lines.entries()) {
       const n = i + 1;
-      if (!l.supply_id) return setFormError(`Item ${n}: escolha o insumo.`);
+      if (!l.supply) return setFormError(`Item ${n}: escolha o insumo.`);
       const quantity = parseDecimal(l.quantity);
       const unit_price = parseDecimal(l.unit_price);
       if (!Number.isFinite(quantity) || quantity <= 0) return setFormError(`Item ${n}: quantidade deve ser maior que zero.`);
@@ -106,13 +98,13 @@ export default function PurchasesScreen() {
         if (!parsed) return setFormError(`Item ${n}: validade inválida. Use DD/MM/AAAA.`);
         expiry = parsed;
       }
-      items.push({ supply_id: l.supply_id, quantity, unit_price, batch_number: l.batch_number.trim() || undefined, expiry_date: expiry });
+      items.push({ supply_id: l.supply.id, quantity, unit_price, batch_number: l.batch_number.trim() || undefined, expiry_date: expiry });
     }
 
     setSaving(true);
     try {
       const res = await api.post('/api/purchases', {
-        supplier_id: supplierId,
+        supplier_id: supplier.id,
         purchase_date: purchaseDate,
         purchase_number: number.trim() || undefined,
         invoice_number: invoice.trim() || undefined,
@@ -173,8 +165,6 @@ export default function PurchasesScreen() {
       setDeleteBusy(false);
     }
   };
-
-  const supplyOptions = supplies.map((s) => ({ value: s.id, label: `${s.name} (${s.unit_measure})` }));
 
   return (
     <Page
@@ -249,13 +239,16 @@ export default function PurchasesScreen() {
         }
       >
         {formError ? <View style={{ marginBottom: space.md }}><Banner message={formError} /></View> : null}
-        <SelectField
-          label="Fornecedor"
-          required
-          value={supplierId}
-          onChange={setSupplierId}
-          options={suppliers.map((s) => ({ value: s.id, label: s.name }))}
-          help={suppliers.length === 0 ? 'Cadastre um fornecedor antes.' : undefined}
+        <SearchPicker<Supplier>
+          endpoint="/api/suppliers"
+          value={supplier}
+          onChange={setSupplier}
+          label="Fornecedor *"
+          placeholder="Buscar fornecedor pelo nome, CNPJ ou telefone"
+          title={(s) => s.name}
+          subtitle={(s) => s.contact_person || (s.phone ? formatPhone(s.phone) : undefined)}
+          filter={(s) => s.active}
+          emptyText="Nenhum fornecedor ativo encontrado. Cadastre em Fornecedores."
         />
         <TextField label="Data da compra" required value={date} onChangeText={setDate} mask="date" />
         <TextField label="Nº do pedido" value={number} onChangeText={setNumber} maxLength={50} />
@@ -264,16 +257,19 @@ export default function PurchasesScreen() {
 
         <Text style={styles.section}>Itens</Text>
         {lines.map((l, i) => {
-          const unit = supplyById.get(l.supply_id)?.unit_measure;
+          const unit = l.supply?.unit_measure;
           return (
             <View key={i} style={styles.lineBox}>
-              <SelectField
-                label={`Insumo ${i + 1}`}
-                required
-                value={l.supply_id}
-                onChange={(v) => setLine(i, { supply_id: v })}
-                options={supplyOptions}
-                help={supplies.length === 0 ? 'Cadastre insumos antes.' : undefined}
+              <SearchPicker<Supply>
+                endpoint="/api/supplies"
+                value={l.supply}
+                onChange={(supply) => setLine(i, { supply })}
+                label={`Insumo ${i + 1} *`}
+                placeholder="Buscar insumo pelo nome"
+                title={(s) => `${s.name} (${s.unit_measure})`}
+                subtitle={(s) => (s.last_cost == null ? 'sem compra registrada' : `última compra ${formatBRL(s.last_cost)} / ${s.unit_measure}`)}
+                filter={(s) => s.active && !lines.some((o, idx) => idx !== i && o.supply?.id === s.id)}
+                emptyText="Nenhum insumo ativo encontrado. Cadastre em Insumos."
               />
               <TextField label={`Quantidade${unit ? ` (${unit})` : ''}`} required value={l.quantity} onChangeText={(v) => setLine(i, { quantity: v })} mask="decimal" placeholder="0" />
               <TextField label={`Preço unitário${unit ? ` (por ${unit})` : ''}`} required value={l.unit_price} onChangeText={(v) => setLine(i, { unit_price: v })} mask="decimal" placeholder="0,00" />
@@ -305,7 +301,7 @@ export default function PurchasesScreen() {
               <View key={i.id} style={styles.itemRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.itemName}>
-                    {formatNumber(i.quantity)} {supplyById.get(i.supply_id)?.unit_measure ?? ''} · {supplyById.get(i.supply_id)?.name ?? 'Insumo'}
+                    {formatNumber(i.quantity)} {i.unit_measure ?? ''} · {i.supply_name ?? 'Insumo'}
                   </Text>
                   <Text style={styles.muted}>
                     {formatBRL(i.unit_price)} cada{i.batch_number ? ` · lote ${i.batch_number}` : ''}{i.expiry_date ? ` · val. ${formatDate(i.expiry_date)}` : ''}

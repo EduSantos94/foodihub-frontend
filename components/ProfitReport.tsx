@@ -117,7 +117,7 @@ export function ProfitReport({ refreshKey }: { refreshKey: number }) {
         ) : null}
       </Card>
 
-      <CardGrid min={200}>
+      <CardGrid min={300}>
         <StatCard label="Faturamento" loading={loading} value={formatBRL(s?.revenue)} hint={s ? `${formatNumber(s.sales)} venda(s) ${range}` : undefined} />
         <StatCard label="Custo dos produtos" loading={loading} value={formatBRL(s?.cost)} hint={s ? `margem dos produtos com custo: ${formatPercent(s.products_margin_percent)}` : undefined} />
         <StatCard label="Taxas (aiqfome + cartão)" loading={loading} value={formatBRL(fees)} hint={s ? `aiqfome ${formatBRL(s.marketplace_fees)} · cartão ${formatBRL(s.card_fees)}` : undefined} />
