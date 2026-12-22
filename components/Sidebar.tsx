@@ -61,7 +61,7 @@ const ACCOUNT_SECTION = {
   ] as NavItem[],
 };
 
-const PLATFORM_SECTION = { title: 'Plataforma', items: [{ href: '/stores', label: 'Lojas' }] };
+const PLATFORM_SECTION = { title: 'Plataforma', items: [{ href: '/stores', label: 'Lojas' }, { href: '/access-history', label: 'Histórico de acessos' }] };
 
 interface Props {
   userName: string;

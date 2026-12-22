@@ -84,6 +84,8 @@ vai para o painel e remonta a área `(app)` (o layout tem `key` pelo `storeId` d
 da loja anterior. Enquanto `user.acting_as` existir, `components/ActingAsBanner.tsx` fica no topo, no desktop e no
 celular, com "Voltar para minha loja" (`exitStore()`). A ação some na linha da loja em que se está.
 
+**Histórico de acessos** (`app/(app)/access-history.tsx`, só admin da plataforma): `SearchTable` sobre `GET /api/admin/audit-logs`, com filtro de loja (`SelectField`, aceita `?store_id=` vindo do link “Ver histórico” da tela Lojas) e busca. Colunas Quando, Quem, Loja e O que (selo da ação, tela alterada e “método + caminho”).
+
 ## O que o backend precisa
 
 O endpoint da lista aceita `?search=` com o helper `applySearch` (`../backend/src/utils/search.ts`): cada palavra

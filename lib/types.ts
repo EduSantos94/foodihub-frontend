@@ -235,6 +235,21 @@ export const STATUS_TONE: Record<SaleStatus, Tone> = {
 };
 export const PAYMENT_STATUS_TONE: Record<PaymentStatus, Tone> = { pending: 'warning', paid: 'success', cancelled: 'danger' };
 
+/** One row of the platform's access history (GET /api/admin/audit-logs) */
+export interface AuditLogEntry {
+  id: string;
+  created_at: string;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  description: string | null;
+  ip_address: string | null;
+  store_id: string;
+  store_name: string | null;
+  user_name: string | null;
+  user_email: string | null;
+}
+
 export interface Store {
   id: string;
   name: string;
