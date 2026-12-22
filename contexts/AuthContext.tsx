@@ -1,7 +1,9 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { setUnauthorizedHandler } from '@/lib/api';
+import { router } from 'expo-router';
+import { api, setUnauthorizedHandler } from '@/lib/api';
+import { ActingAs } from '@/lib/types';
 
 interface User {
   id: string;
@@ -10,15 +12,33 @@ interface User {
   last_name: string;
   role: string;
   is_platform_admin?: boolean;
+  /** Present while a platform admin is inside another store (support access) */
+  acting_as?: ActingAs | null;
+}
+
+/** `store_id` of the JWT payload: the store every API call works on (the login `user` does not carry it) */
+function storeIdOf(token: string | null): string | null {
+  try {
+    const part = token!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(part.padEnd(Math.ceil(part.length / 4) * 4, '='))).store_id ?? null;
+  } catch {
+    return null;
+  }
 }
 
 interface AuthContextType {
   user: User | null;
   token: string | null;
+  /** Store the token works on (changes when a platform admin enters another store) */
+  storeId: string | null;
   isLoading: boolean;
   isSignout: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Platform admin: swap to a 2 h token of another store (`POST /api/admin/stores/:id/enter`) and go to the dashboard */
+  enterStore: (storeId: string) => Promise<void>;
+  /** Back to the admin's own store (`POST /api/admin/stores/exit`) */
+  exitStore: () => Promise<void>;
   error: string | null;
 }
 
@@ -93,9 +113,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => setUnauthorizedHandler(null);
   }, []);
 
+  // Saves the new session and opens the dashboard; (app)/_layout remounts every screen because storeId changes
+  const switchStore = async (path: string) => {
+    const { access_token: token, user } = (await api.post(path)).data.data;
+    await AsyncStorage.multiSet([['userToken', token], ['userData', JSON.stringify(user)]]);
+    dispatch({ type: 'SIGN_IN', payload: { token, user } });
+    router.replace('/(app)/dashboard');
+  };
+
   const authContext: AuthContextType = {
     user: state.user,
     token: state.userToken,
+    storeId: storeIdOf(state.userToken),
+    enterStore: (storeId) => switchStore(`/api/admin/stores/${storeId}/enter`),
+    exitStore: () => switchStore('/api/admin/stores/exit'),
     isLoading: state.isLoading,
     isSignout: state.isSignout,
     error: state.error,

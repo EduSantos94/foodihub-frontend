@@ -4,11 +4,18 @@ import { Slot, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/contexts/AuthContext';
 import { Sidebar } from '@/components/Sidebar';
+import { ActingAsBanner } from '@/components/ActingAsBanner';
 import { colors, DESKTOP_BREAKPOINT, font, space } from '@/lib/theme';
 
 const TOPBAR_HEIGHT = 56;
 
+// Keyed by the store of the token: entering or leaving another store remounts every screen, so none keeps the old store's data
 export default function AppLayout() {
+  const { storeId } = useAuth();
+  return <AppShell key={storeId ?? 'none'} />;
+}
+
+function AppShell() {
   const { user, signOut } = useAuth();
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -34,10 +41,13 @@ export default function AppLayout() {
 
   if (desktop) {
     return (
-      <View style={styles.row}>
-        {sidebar}
-        <View style={styles.main}>
-          <Slot />
+      <View style={styles.column}>
+        <ActingAsBanner />
+        <View style={styles.row}>
+          {sidebar}
+          <View style={styles.main}>
+            <Slot />
+          </View>
         </View>
       </View>
     );
@@ -51,6 +61,7 @@ export default function AppLayout() {
         </Pressable>
         <Text style={styles.topbarTitle}>FoodiHub</Text>
       </View>
+      <ActingAsBanner />
       {menuOpen ? (
         <View style={[styles.drawer, { paddingBottom: insets.bottom }]}>{sidebar}</View>
       ) : (

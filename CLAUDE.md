@@ -32,6 +32,10 @@ Docker image has to be rebuilt to change it. The `VITE_FOODIHUB_API_URL` in `doc
   at widths ≥ `DESKTOP_BREAKPOINT` (900px) and a top bar with a burger menu below that.
 - `contexts/AuthContext.tsx` stores the token and user in `AsyncStorage` (`userToken`) and logs out on any 401 (via
   `setUnauthorizedHandler`). `user.role` (`admin|manager|staff`) and `user.is_platform_admin` drive what the UI shows.
+  Support access: a platform admin can "Entrar na loja" from `stores`; `enterStore(id)`/`exitStore()` swap the token and user
+  (`POST /api/admin/stores/:id/enter` and `/exit`) and open the dashboard. `storeId` (read from the JWT payload) keys the
+  `(app)` layout, so switching stores remounts every screen. While `user.acting_as` is set, `components/ActingAsBanner.tsx`
+  shows a fixed strip with "Voltar para minha loja".
 - `lib/api.ts` provides the axios instance with the bearer token, `listPage()` for paginated endpoints, and `errorMessage()`
   (shows the API's `error` field in Portuguese UI).
 - `lib/types.ts` holds the API types (keep them in step with `backend/src/types/index.ts`). `lib/theme.ts` holds the colors,
