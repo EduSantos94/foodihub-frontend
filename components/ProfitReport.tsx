@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { api, errorMessage } from '@/lib/api';
 import { addDaysISO, formatBRL, formatDate, formatMonth, formatNumber, monthStartISO, parseDateBR, todayISO } from '@/lib/format';
 import { formatPercent } from '@/lib/pricing';
@@ -8,6 +9,7 @@ import { ProfitReport as Report } from '@/lib/types';
 import { Card, CardGrid, CardRow, StatCard } from '@/components/ui/Card';
 import { Badge, Banner } from '@/components/ui/Feedback';
 import { SelectField, TextField } from '@/components/ui/Inputs';
+import { LinkText } from '@/components/ui/ListFooter';
 
 type Preset = 'month' | 'last_month' | 'last_30' | 'custom';
 
@@ -19,7 +21,7 @@ const PRESETS = [
 ];
 
 const NOTE =
-  'Estimativa: faturamento − custo dos produtos (ficha técnica) − comissão do aiqfome − taxa da maquininha (com a taxa atual). Custos fixos, como gás e mão de obra, ainda não entram. Vendas canceladas não entram no faturamento, mas a comissão do aiqfome delas sim.';
+  'Estimativa: faturamento − custo dos produtos (ficha técnica) − comissão do aiqfome − taxa da maquininha (com a taxa atual). O lucro após custos fixos desconta a parte dos dias do período dos custos fixos ativos (gás, aluguel, mão de obra). Vendas canceladas não entram no faturamento, mas a comissão do aiqfome delas sim.';
 
 interface Period {
   from: string;
@@ -38,6 +40,7 @@ const profitTone = (v: number) => (v < 0 ? 'danger' : 'default');
 
 /** "Lucro" section of Reports: estimated profit of a chosen period (GET /api/reports/profit). */
 export function ProfitReport({ refreshKey }: { refreshKey: number }) {
+  const router = useRouter();
   const [preset, setPreset] = useState<Preset>('month');
   const [fromText, setFromText] = useState('');
   const [toText, setToText] = useState('');
@@ -100,6 +103,12 @@ export function ProfitReport({ refreshKey }: { refreshKey: number }) {
           ) : null}
         </View>
         {error ? <Banner message={error} /> : null}
+        {s && Number(s.fixed_costs_monthly) === 0 ? (
+          <View style={styles.tip}>
+            <Banner tone="info" message="Cadastre gás, aluguel e mão de obra em Custos fixos para ver o lucro depois deles." />
+            <LinkText label="Abrir Custos fixos" hint="Abre a tela de custos fixos" onPress={() => router.push('/fixed-costs' as any)} />
+          </View>
+        ) : null}
         {s && Number(s.revenue_without_cost) > 0 ? (
           <Banner
             tone="info"
@@ -119,6 +128,19 @@ export function ProfitReport({ refreshKey }: { refreshKey: number }) {
           tone={!s ? 'default' : noCost ? 'muted' : profitTone(Number(s.profit))}
           hint={!s ? undefined : noCost ? 'Sem custo cadastrado: ainda não dá para calcular' : `margem ${formatPercent(s.margin_percent)}`}
         />
+        <StatCard
+          label="Custos fixos (no período)"
+          loading={loading}
+          value={formatBRL(s?.fixed_costs)}
+          hint={s ? `${formatBRL(s.fixed_costs_monthly)} por mês, proporcional aos dias` : undefined}
+        />
+        <StatCard
+          label="Lucro após custos fixos"
+          loading={loading}
+          value={formatBRL(s?.profit_after_fixed)}
+          tone={!s ? 'default' : noCost ? 'muted' : profitTone(Number(s.profit_after_fixed))}
+          hint={s ? 'lucro estimado − custos fixos' : undefined}
+        />
       </CardGrid>
 
       {data ? (
@@ -128,9 +150,10 @@ export function ProfitReport({ refreshKey }: { refreshKey: number }) {
               <CardRow
                 key={m.month}
                 title={formatMonth(m.month)}
-                hint={`faturamento ${formatBRL(m.revenue)} · custo ${formatBRL(m.cost)} · taxas ${formatBRL(m.fees)}`}
+                hint={`faturamento ${formatBRL(m.revenue)} · custo ${formatBRL(m.cost)} · taxas ${formatBRL(m.fees)} · fixos ${formatBRL(m.fixed_costs)}`}
                 value={formatBRL(m.profit)}
                 tone={profitTone(Number(m.profit))}
+                valueHint={`após fixos ${formatBRL(m.profit_after_fixed)}`}
               />
             ))}
           </Card>
@@ -157,5 +180,6 @@ export function ProfitReport({ refreshKey }: { refreshKey: number }) {
 const styles = StyleSheet.create({
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   field: { flexBasis: 180, flexGrow: 1, maxWidth: 240 },
+  tip: { gap: space.xs, marginTop: space.sm },
   empty: { fontSize: font.sm, color: colors.muted },
 });

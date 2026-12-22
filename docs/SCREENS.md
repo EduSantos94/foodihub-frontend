@@ -64,6 +64,8 @@ const source = useSearchList<Sale>('/api/sales', { filters: { status: status || 
 - Depois de criar ou importar, chame `source.list.reset()`, que volta ao topo. Depois de editar, excluir ou mudar
   status, chame `source.list.refresh()`, que recarrega o que está na tela e mantém a rolagem.
 - `source.list.extra` traz os campos da resposta além de `data` e `pagination`, como o `summary` do histórico do cliente.
+  No `ResourcePage`, a prop `summary={(extra) => …}` mostra esses campos acima da lista (o total por mês em
+  `app/(app)/fixed-costs.tsx`).
 
 **Tela sem lista** (perfil, loja, relatórios): a `Page` com `Card`s, `CardGrid` para pôr cards lado a lado e `StatCard`
 para números; `Messages` para os avisos. Um formulário fica num `Card narrow`. Modelo: o lucro dos relatórios (`components/ProfitReport.tsx`), com o seletor de período (`monthStartISO`, `addDaysISO` e `parseDateBR` de `lib/format.ts`) e `CardRow` com `valueHint` (a margem, ou um `Badge`, abaixo do valor).
