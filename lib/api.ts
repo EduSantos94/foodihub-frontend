@@ -55,6 +55,8 @@ const API_MESSAGES: Record<string, string> = {
     'Um pedido do arquivo foi salvo ao mesmo tempo por outra ação. Importe de novo.',
   'Orders imported from aiqfome are updated by importing the file again':
     'Pedidos do aiqfome são corrigidos pelo botão “Corrigir” da tela de Vendas.',
+  'Store not found': 'Loja não encontrada.',
+  'Not inside another store': 'Você já está na sua loja.',
   'Cancelled sales cannot be changed': 'Venda cancelada não pode ser alterada.',
   'Only orders imported from the aiqfome file can be changed here': 'Só pedidos importados do aiqfome podem ser alterados aqui.',
   'Customer with this email already exists in this store': 'Já existe um cliente com este e-mail nesta loja.',

@@ -77,6 +77,13 @@ conta própria, então o botão "Carregar mais" é quem carrega.
 na API, então qualquer registro aparece, por maior que seja a lista. `listPage(endpoint, 1, 100)` só vale para listas
 que continuam pequenas, como categorias.
 
+**Lojas e o acesso de suporte** (`app/(app)/stores.tsx`, só admin da plataforma): a lista traz `stats` de cada loja
+(faturamento e vendas dos últimos 30 dias, última venda, usuários). A ação "Entrar na loja" pede confirmação
+(`ConfirmDialog` com `confirmVariant="primary"`) e chama `enterStore(id)` do `AuthContext`, que troca o token e o usuário,
+vai para o painel e remonta a área `(app)` (o layout tem `key` pelo `storeId` do token), então nenhuma tela guarda dados
+da loja anterior. Enquanto `user.acting_as` existir, `components/ActingAsBanner.tsx` fica no topo, no desktop e no
+celular, com "Voltar para minha loja" (`exitStore()`). A ação some na linha da loja em que se está.
+
 ## O que o backend precisa
 
 O endpoint da lista aceita `?search=` com o helper `applySearch` (`../backend/src/utils/search.ts`): cada palavra

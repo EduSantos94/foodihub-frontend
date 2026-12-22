@@ -252,6 +252,22 @@ export interface Store {
   card_debit_fee_percent: number;
   card_credit_days: number;
   card_credit_fee_percent: number;
+  /** Only in `GET /api/admin/stores`: numbers of the store (last 30 days, cancelled sales left out) */
+  stats?: StoreStats;
+}
+
+export interface StoreStats {
+  revenue_30d: number;
+  sales_30d: number;
+  last_sale_at: string | null;
+  users_count: number;
+}
+
+/** Set while a platform admin is inside another store (support access, `POST /api/admin/stores/:id/enter`) */
+export interface ActingAs {
+  home_store_id: string;
+  store_id: string;
+  store_name: string;
 }
 
 export type PurchasePaymentStatus = 'pending' | 'partial' | 'paid' | 'cancelled';

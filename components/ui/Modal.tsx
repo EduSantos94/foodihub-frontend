@@ -44,13 +44,15 @@ interface ConfirmProps {
   title: string;
   message: string;
   confirmLabel?: string;
+  /** Colour of the confirm button; `danger` (red) fits deletions */
+  confirmVariant?: 'primary' | 'danger';
   loading?: boolean;
   error?: string | null;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-export function ConfirmDialog({ visible, title, message, confirmLabel = 'Excluir', loading, error, onConfirm, onCancel }: ConfirmProps) {
+export function ConfirmDialog({ visible, title, message, confirmLabel = 'Excluir', confirmVariant = 'danger', loading, error, onConfirm, onCancel }: ConfirmProps) {
   return (
     <Dialog
       visible={visible}
@@ -60,7 +62,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel = 'Excluir
       footer={
         <>
           <Button label="Cancelar" variant="secondary" onPress={onCancel} disabled={loading} />
-          <Button label={confirmLabel} variant="danger" onPress={onConfirm} loading={loading} />
+          <Button label={confirmLabel} variant={confirmVariant} onPress={onConfirm} loading={loading} />
         </>
       }
     >
