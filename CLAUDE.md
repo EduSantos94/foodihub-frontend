@@ -43,15 +43,18 @@ Docker image has to be rebuilt to change it. The `VITE_FOODIHUB_API_URL` in `doc
   `ListFooter`/`LinkText`, `Card`/`CardGrid`/`StatCard`/`CardRow`, `Banner`/`Messages`/badges, and `Cell` (`Primary`/`Secondary`/`Plain`).
 - `lib/useInfiniteList.ts` loads a list endpoint 10 at a time (`useSearchList`, `useInfiniteList`, `useDebounced`).
 - `components/ResourcePage.tsx` is a **config-driven CRUD page**. Most simple screens (`suppliers`, `supplies`,
-  `categories`, `products`, `customers`, `users`, `stores`) are just a `ResourceConfig` (columns + fields + endpoint).
-  Extend it through `rowActions`, `headerActions`, `remote` select options, `lookups`, `noCreate`/`noDelete`, and a
-  field's `showIf` or `help` as a function of the form values.
+  `categories`, `products`, `customers`, `users`, `stores`, `fixed-costs`) are just a `ResourceConfig` (columns + fields + endpoint).
+  Extend it through `rowActions`, `headerActions`, `remote` select options, `lookups`, `noCreate`/`noDelete`, `summary` (a total from the
+  list response, e.g. the monthly total of `fixed-costs`), and a field's `showIf` or `help` as a function of the form values.
 - Hand-written screens: `pdv` (point of sale), `sales`, `purchases`, `reports` (on top, `components/ProfitReport.tsx`:
-  estimated profit of a chosen period from `GET /api/reports/profit`, by month and by product), `dashboard`, `integrations`,
+  estimated profit of a chosen period from `GET /api/reports/profit`, by month and by product, before and after the
+  fixed costs of `fixed-costs`), `dashboard`, `integrations`,
   `receivables` ("Recebíveis": aiqfome weekly payouts and card machine receivables, with the payout dialog; the card
   machine delay and fee are set in `store`),
   and the `IntegrationWebhooksDialog`, `ProductSizesDialog`, `ProductRecipeDialog` ("ficha técnica": cost and suggested
-  price, math in `lib/pricing.ts`) and `ProductPriceTiersDialog` (wholesale tiers, `PUT /api/products/:id/price-tiers`)
+  price, math in `lib/pricing.ts`, and the cost of each size: recipe cost × the size's `recipe_factor`), `ProductionDialog`
+  ("Registrar produção": units made go into the product stock and, with a recipe, take the supplies × size factor out
+  of stock, `POST /api/products/:id/production`) and `ProductPriceTiersDialog` (wholesale tiers, `PUT /api/products/:id/price-tiers`)
   components.
 - Price modes (`Product.price_mode`): `fixed`, `open` ("preço combinado": the PDV asks the price when the product is
   added, the cart line can be tapped to change it, and the item is sent with `unit_price`, the one case where the client

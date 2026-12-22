@@ -3,6 +3,7 @@ import { ResourcePage, ResourceConfig } from '@/components/ResourcePage';
 import { ProductPriceTiersDialog } from '@/components/ProductPriceTiersDialog';
 import { ProductRecipeDialog } from '@/components/ProductRecipeDialog';
 import { ProductSizesDialog } from '@/components/ProductSizesDialog';
+import { ProductionDialog } from '@/components/ProductionDialog';
 import { Button } from '@/components/ui/Button';
 import { ActiveBadge, Badge } from '@/components/ui/Feedback';
 import { Plain, Primary, Secondary } from '@/components/ui/Cell';
@@ -17,13 +18,13 @@ const costLabel = (p: Product) =>
 
 const PRICE_HELP: Partial<Record<PriceMode, string>> = { open: 'Sugestão: o preço é combinado na hora da venda', tiered: 'Preço de 1 unidade' };
 
-/** A dialog opened from the price column: the recipe ("ficha técnica") or the wholesale tiers */
-type ProductDialog = 'recipe' | 'tiers';
+/** A dialog opened from a column: the recipe ("ficha técnica"), the wholesale tiers or the production */
+type ProductDialog = 'recipe' | 'tiers' | 'production';
 
 /** `open` shows one of the product's dialogs; `reload` refreshes the list after it is saved */
 const makeConfig = (open: (dialog: ProductDialog, p: Product, reload: () => void) => void): ResourceConfig<Product> => ({
   title: 'Produtos',
-  subtitle: 'O que você vende. Cada venda desconta a quantidade em estoque. Clique em “ficha técnica” para calcular o custo.',
+  subtitle: 'O que você vende. Cada venda desconta a quantidade em estoque; “Registrar produção” soma o que você fez e baixa os insumos da ficha técnica.',
   singular: 'produto',
   endpoint: '/api/products',
   search: { placeholder: 'Nome ou descrição', plural: 'produtos' },
@@ -63,9 +64,14 @@ const makeConfig = (open: (dialog: ProductDialog, p: Product, reload: () => void
     {
       key: 'amount',
       title: 'Estoque',
-      width: 120,
+      width: 150,
       align: 'right',
-      render: (p) => (Number(p.amount) > 0 ? <Plain>{`${p.amount} un`}</Plain> : <Badge label="Sem estoque" tone="danger" />),
+      render: (p) => (
+        <>
+          {Number(p.amount) > 0 ? <Plain>{`${p.amount} un`}</Plain> : <Badge label="Sem estoque" tone="danger" />}
+          <LinkText label="Registrar produção" hint="Soma no estoque e baixa os insumos da ficha técnica" onPress={() => open('production', p, ctx.reload)} />
+        </>
+      ),
     },
     { key: 'active', title: 'Situação', width: 100, render: (p) => <ActiveBadge active={p.active} /> },
   ],
@@ -94,9 +100,14 @@ export default function ProductsScreen() {
   const dialogProduct = (kind: ProductDialog) => (dialog?.kind === kind ? dialog.product : null);
   return (
     <>
-      <ResourcePage config={config} canWrite rowActions={(p) => <Button label="Tamanhos" variant="ghost" small onPress={() => setSizesFor(p)} />} />
+      <ResourcePage
+        config={config}
+        canWrite
+        rowActions={(p) => <Button label="Tamanhos" variant="ghost" small onPress={() => setSizesFor(p)} />}
+      />
       <ProductSizesDialog product={sizesFor} onClose={() => setSizesFor(null)} />
       <ProductRecipeDialog product={dialogProduct('recipe')} onClose={() => setDialog(null)} onSaved={() => dialog?.reload()} />
+      <ProductionDialog product={dialogProduct('production')} onClose={() => setDialog(null)} onDone={() => dialog?.reload()} />
       <ProductPriceTiersDialog product={dialogProduct('tiers')} onClose={() => setDialog(null)} onSaved={() => dialog?.reload()} />
     </>
   );

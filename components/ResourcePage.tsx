@@ -94,13 +94,15 @@ interface Props<T extends { id: string }> {
   readOnlyNote?: string;
   /** Text the search field starts with, e.g. from a link of another screen (`?q=`) */
   initialSearch?: string;
+  /** Above the list, from the response fields besides `data` and `pagination` (e.g. a `summary` total) */
+  summary?: (extra: Record<string, any>) => React.ReactNode;
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const maskOf = (f: FieldDef): MaskName | undefined => f.mask ?? (f.type === 'decimal' ? 'decimal' : f.type === 'integer' ? 'integer' : undefined);
 
-export function ResourcePage<T extends { id: string }>({ config, canWrite, rowActions, headerActions, readOnlyNote, initialSearch }: Props<T>) {
+export function ResourcePage<T extends { id: string }>({ config, canWrite, rowActions, headerActions, readOnlyNote, initialSearch, summary }: Props<T>) {
   const source = useSearchList<T>(config.endpoint, {
     initialSearch,
     fallbackError: `Não foi possível carregar ${config.title.toLowerCase()}.`,
@@ -315,7 +317,12 @@ export function ResourcePage<T extends { id: string }>({ config, canWrite, rowAc
         source={source}
         placeholder={config.search.placeholder}
         noun={config.search.plural}
-        messages={<Messages info={!canWrite ? readOnlyNote : null} success={notice} error={loadError} />}
+        messages={
+          <>
+            {summary?.(list.extra)}
+            <Messages info={!canWrite ? readOnlyNote : null} success={notice} error={loadError} />
+          </>
+        }
         columns={columns}
         rowKey={(r) => r.id}
         emptyTitle={`Nenhum${config.feminine ? 'a' : ''} ${config.singular} ${config.feminine ? 'cadastrada' : 'cadastrado'}`}

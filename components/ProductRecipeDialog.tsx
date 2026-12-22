@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
-import { formatBRL, parseDecimal, toInputNumber } from '@/lib/format';
+import { formatBRL, formatNumber, parseDecimal, toInputNumber } from '@/lib/format';
 import { formatPercent, marginPercent, suggestedPrice } from '@/lib/pricing';
 import { colors, font, space } from '@/lib/theme';
 import { Product, Recipe, Supply } from '@/lib/types';
 import { SearchPicker } from './SearchPicker';
 import { Button } from './ui/Button';
-import { CardGrid, StatCard } from './ui/Card';
+import { CardGrid, CardRow, StatCard } from './ui/Card';
 import { Messages } from './ui/Feedback';
 import { TextField } from './ui/Inputs';
 import { Dialog } from './ui/Modal';
@@ -41,6 +41,7 @@ interface Props {
 export function ProductRecipeDialog({ product, onClose, onSaved }: Props) {
   const [lines, setLines] = useState<Line[]>([]);
   const [markup, setMarkup] = useState('');
+  const [sizes, setSizes] = useState<Recipe['size_costs']>([]);
   const [price, setPrice] = useState(0);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -49,6 +50,7 @@ export function ProductRecipeDialog({ product, onClose, onSaved }: Props) {
   useEffect(() => {
     setLines([]);
     setMarkup('');
+    setSizes([]);
     setError(null);
     if (!product) return;
     setPrice(Number(product.price));
@@ -61,6 +63,7 @@ export function ProductRecipeDialog({ product, onClose, onSaved }: Props) {
         const recipe: Recipe = r.data.data;
         setLines(recipe.items.map((i) => ({ supply_id: i.supply_id, name: i.supply_name, unit: i.unit_measure, unit_cost: i.unit_cost, quantity: toInputNumber(i.quantity) })));
         setMarkup(recipe.markup_percent === null ? '' : toInputNumber(recipe.markup_percent));
+        setSizes(recipe.size_costs ?? []);
       })
       .catch((e) => !cancelled && setError(errorMessage(e, 'Não foi possível carregar a ficha técnica.')))
       .finally(() => !cancelled && setLoading(false));
@@ -165,6 +168,16 @@ export function ProductRecipeDialog({ product, onClose, onSaved }: Props) {
               tone={margin !== null && margin < 0 ? 'danger' : 'default'}
             />
           </CardGrid>
+
+          {sizes.length > 0 ? (
+            <View style={styles.gap}>
+              <Text style={styles.name}>Custo por tamanho</Text>
+              {sizes.map((z) => (
+                // follows the lines on screen: cost × factor of the size
+                <CardRow key={z.size_id} title={z.name} hint={`fator ${formatNumber(z.recipe_factor)}`} value={cost === null ? '—' : formatBRL(cost * Number(z.recipe_factor))} />
+              ))}
+            </View>
+          ) : null}
 
           <View style={styles.suggest}>
             <View style={styles.markup}>

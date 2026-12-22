@@ -46,6 +46,8 @@ export interface Recipe {
   items: RecipeItem[];
   cost: number | null;
   markup_percent: number | null;
+  /** Cost of each active size: recipe cost × `recipe_factor` (null without a cost); empty without sizes */
+  size_costs: { size_id: string; name: string; recipe_factor: number; cost: number | null }[];
 }
 
 export interface ProductSize {
@@ -53,6 +55,25 @@ export interface ProductSize {
   product_id: string;
   name: string;
   active: boolean;
+  /** Multiplies the recipe for this size (P = 0.5, M = 1, G = 1.5) */
+  recipe_factor: number;
+}
+
+/** POST /api/products/:id/production: units made, with the supplies of the recipe taken out of stock */
+export interface ProductionResult {
+  product: Product;
+  has_recipe: boolean;
+  supplies: { supply_id: string; supply_name: string; unit_measure: string; used: number; amount: number; ran_out: boolean }[];
+}
+
+/** A monthly fixed cost (gas, rent, labor) taken out of the profit report */
+export interface FixedCost {
+  id: string;
+  name: string;
+  monthly_amount: number;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Category {
@@ -383,11 +404,16 @@ export interface ProfitReport {
     margin_percent: number | null;
     /** Margin of the products that have a cost */
     products_margin_percent: number | null;
+    /** Share of the active fixed costs for the days of the period */
+    fixed_costs: number;
+    /** Monthly total of the active fixed costs */
+    fixed_costs_monthly: number;
+    profit_after_fixed: number;
   };
   /** Top 15: products with a cost first, then by profit (fees left out) */
   by_product: { product_id: string; name: string; quantity: number; revenue: number; cost: number; profit: number; margin_percent: number | null; has_cost: boolean }[];
   /** The 6 months ending in the month of `to`, oldest first; month is "YYYY-MM" and fees = marketplace + card */
-  by_month: { month: string; revenue: number; cost: number; fees: number; profit: number }[];
+  by_month: { month: string; revenue: number; cost: number; fees: number; profit: number; fixed_costs: number; profit_after_fixed: number }[];
 }
 
 /** Owner withdrawal (pró-labore): money the owners take out of the store */
