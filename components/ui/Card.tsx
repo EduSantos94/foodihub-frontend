@@ -87,13 +87,15 @@ interface StatProps {
   /** Shows a spinner in place of the value */
   loading?: boolean;
   onPress?: () => void;
+  /** Highlighted border: the chosen one of a row of stats (e.g. the month of "Contas a pagar") */
+  selected?: boolean;
 }
 
 /** One number with its label (and a hint below): dashboard, reports and dialog summaries. Put them in a CardGrid. */
-export function StatCard({ label, value, hint, tone = 'default', loading, onPress }: StatProps) {
+export function StatCard({ label, value, hint, tone = 'default', loading, onPress, selected }: StatProps) {
   const compact = useContext(GridContext)?.compact ?? false;
   return (
-    <Card onPress={onPress} style={compact && styles.compact}>
+    <Card onPress={onPress} style={[compact && styles.compact, selected && styles.selected]}>
       <Text style={[styles.label, compact && styles.labelCompact]}>{label}</Text>
       {loading ? (
         <ActivityIndicator color={colors.primary} style={styles.spinner} />
@@ -152,6 +154,7 @@ const styles = StyleSheet.create({
   fill: { flexGrow: 1 },
   narrow: { maxWidth: FORM_WIDTH },
   hover: { borderColor: colors.primary },
+  selected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   title: { fontSize: font.lg, fontWeight: '700', color: colors.ink, marginBottom: space.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg, marginBottom: space.lg },
   gridCompact: { gap: space.sm },

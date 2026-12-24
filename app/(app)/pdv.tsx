@@ -5,6 +5,7 @@ import { useDebounced } from '@/lib/useInfiniteList';
 import { CustomerPicker } from '@/components/CustomerPicker';
 import { formatBRL, isCents, parseDecimal, toInputNumber } from '@/lib/format';
 import { priceModeSummary, tierFor, unitPriceFor } from '@/lib/pricing';
+import { installmentsSummary } from '@/lib/installments';
 import { colors, DESKTOP_BREAKPOINT, font, radius, space } from '@/lib/theme';
 import { Customer, DELIVERY_LABEL, DeliveryType, PDV_PAYMENT_LABEL, PaymentMethod, Product, ProductSize } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
@@ -26,6 +27,9 @@ interface CartLine {
 const lineKey = (productId: string, sizeId?: string) => `${productId}:${sizeId ?? ''}`;
 
 const PRODUCTS_SHOWN = 60;
+
+/** The card machine: credit sales from 1x to 12x */
+const CARD_INSTALLMENTS = 12;
 
 const toOptions = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ value, label }));
 
@@ -50,6 +54,7 @@ export default function PdvScreen() {
   const [deliveryType, setDeliveryType] = useState<DeliveryType>('takeout');
   const [address, setAddress] = useState('');
   const [payment, setPayment] = useState<PaymentMethod>('cash');
+  const [installments, setInstallments] = useState('1');
   const [discountText, setDiscountText] = useState('');
   const [notes, setNotes] = useState('');
   const [paidNow, setPaidNow] = useState(true);
@@ -94,6 +99,11 @@ export default function PdvScreen() {
   const discount = discountText.trim() === '' ? 0 : parseDecimal(discountText);
   const discountInvalid = Number.isNaN(discount) || discount < 0 || discount > subtotal;
   const total = subtotal - (discountInvalid ? 0 : discount);
+  const installmentCount = payment === 'credit_card' ? Number(installments) : 1;
+  const installmentChoices = Array.from({ length: CARD_INSTALLMENTS }, (_, k) => ({
+    value: String(k + 1),
+    label: k === 0 ? '1x (à vista)' : installmentsSummary(total, k + 1),
+  }));
 
   /** Changes the quantity of one cart line; the stock limit is shared by every size of the product. */
   const changeQty = (line: CartLine, delta: number) => {
@@ -154,6 +164,7 @@ export default function PdvScreen() {
     setDeliveryType('takeout');
     setAddress('');
     setPayment('cash');
+    setInstallments('1');
     setDiscountText('');
     setNotes('');
     setPaidNow(true);
@@ -173,6 +184,7 @@ export default function PdvScreen() {
         delivery_type: deliveryType,
         delivery_address: deliveryType === 'delivery' ? address.trim() : undefined,
         payment_method: payment,
+        installments: installmentCount,
         discount: discount || undefined,
         notes: notes.trim() || undefined,
       });
@@ -280,6 +292,9 @@ export default function PdvScreen() {
       <SelectField label="Tipo" value={deliveryType} onChange={(v) => setDeliveryType(v as DeliveryType)} options={toOptions(DELIVERY_LABEL)} />
       {deliveryType === 'delivery' ? <TextField label="Endereço de entrega" required value={address} onChangeText={setAddress} /> : null}
       <SelectField label="Pagamento" value={payment} onChange={(v) => setPayment(v as PaymentMethod)} options={toOptions(PDV_PAYMENT_LABEL)} />
+      {payment === 'credit_card' ? (
+        <SelectField label="Parcelas" value={installments} onChange={setInstallments} options={installmentChoices} />
+      ) : null}
       <TextField
         label="Desconto (R$)"
         value={discountText}
@@ -300,6 +315,7 @@ export default function PdvScreen() {
           <Text style={styles.totalLabel}>Total</Text>
           <Text style={styles.totalValue}>{formatBRL(total)}</Text>
         </View>
+        {installmentCount > 1 ? <Text style={[styles.muted, { textAlign: 'right' }]}>{installmentsSummary(total, installmentCount)}</Text> : null}
       </View>
 
       {error ? (

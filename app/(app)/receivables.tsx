@@ -40,8 +40,9 @@ function entryLabel(e: ReceivableEntry): string {
     const start = e.week_start ?? e.date;
     return `Repasse aiqfome (semana ${formatWeekRange(start, addDaysISO(start, 6))})`;
   }
-  const kind = e.source === 'debit_card' ? 'débito' : 'crédito';
-  return `Cartão de ${kind} (${e.count} ${e.count === 1 ? 'venda' : 'vendas'})`;
+  if (e.source === 'debit_card') return `Cartão de débito (${e.count} ${e.count === 1 ? 'venda' : 'vendas'})`;
+  // a credit sale in N installments lands as N entries, one a month: the count is of installments (a 1x sale is one)
+  return `Cartão de crédito (${e.count} ${e.count === 1 ? 'parcela' : 'parcelas'})`;
 }
 
 /** Entries grouped by date, keeping the API order (by date, then source) */

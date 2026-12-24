@@ -174,6 +174,8 @@ export interface Sale {
   status: SaleStatus;
   payment_method: PaymentMethod;
   payment_status: PaymentStatus;
+  /** Credit card sales can be split in up to 24 installments (1 for every other method) */
+  installments?: number;
   notes?: string;
   items?: SaleItem[];
   /** Delivery fee charged to the customer, part of total_amount */
@@ -219,6 +221,9 @@ export const PDV_PAYMENT_LABEL: Record<Exclude<PaymentMethod, 'other'>, string> 
   pix: 'Pix',
   bank_transfer: 'Transferência',
 };
+/** "Dinheiro", or "Crédito em 3x" for a credit sale in installments */
+export const salePaymentLabel = (s: Pick<Sale, 'payment_method' | 'installments'>): string =>
+  (s.installments ?? 1) > 1 ? `Crédito em ${s.installments}x` : PAYMENT_LABEL[s.payment_method];
 export const STATUS_LABEL: Record<SaleStatus, string> = {
   pending: 'Pendente',
   preparing: 'Em preparo',
@@ -313,8 +318,52 @@ export interface Purchase {
   paid_amount: number;
   payment_status: PurchasePaymentStatus;
   payment_method?: PurchasePaymentMethod;
+  payment_date?: string | null;
   notes?: string;
   items?: PurchaseItem[];
+  /** Only in the details (`GET /api/purchases/:id`), ordered by number; every purchase has at least one */
+  installments?: PurchaseInstallment[];
+  /** Only in lists */
+  installments_count?: number;
+  paid_installments?: number;
+}
+
+/** One installment of a purchase (contas a pagar); `paid_at` null = open */
+export interface PurchaseInstallment {
+  id: string;
+  number: number;
+  due_date: string;
+  amount: number;
+  paid_at: string | null;
+}
+
+export type PayableStatus = 'paid' | 'open' | 'overdue';
+export const PAYABLE_STATUS_LABEL: Record<PayableStatus, string> = { paid: 'Paga', open: 'Em aberto', overdue: 'Atrasada' };
+export const PAYABLE_STATUS_TONE: Record<PayableStatus, Tone> = { paid: 'success', open: 'warning', overdue: 'danger' };
+
+/** One row of `GET /api/payables` */
+export interface PayableItem extends PurchaseInstallment {
+  purchase_id: string;
+  purchase_label: string;
+  supplier_name: string | null;
+  /** How many installments the purchase has */
+  count: number;
+  status: PayableStatus;
+}
+
+export interface PayablesMonth {
+  /** "2026-12" */
+  month: string;
+  total: number;
+  open: number;
+  paid: number;
+  count: number;
+}
+
+/** `GET /api/payables?month=YYYY-MM` (or `?overdue=true`) */
+export interface Payables {
+  summary: { overdue: { total: number; count: number }; months: PayablesMonth[] };
+  items: PayableItem[];
 }
 
 export const PURCHASE_PAYMENT_STATUS_LABEL: Record<PurchasePaymentStatus, string> = {
@@ -508,7 +557,7 @@ export interface ReceivableEntry {
   source: ReceivableSource;
   /** Only aiqfome entries */
   week_start?: string;
-  /** aiqfome: orders of the week; cards: sales */
+  /** aiqfome: orders of the week; debit: sales; credit: installments (a sale in 3x is 3 entries, one a month) */
   count: number;
   gross: number;
   fee: number;

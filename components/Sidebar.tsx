@@ -45,6 +45,7 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
     title: 'Financeiro',
     items: [
       { href: '/receivables', label: 'Recebíveis', roles: ['admin', 'manager'] },
+      { href: '/payables', label: 'Contas a pagar', roles: ['admin', 'manager'] },
       { href: '/fixed-costs', label: 'Custos fixos', roles: ['admin', 'manager'] },
       { href: '/withdrawals', label: 'Retiradas (pró-labore)', roles: ['admin', 'manager'] },
     ],
