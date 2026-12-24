@@ -67,6 +67,8 @@ export default function PurchasesScreen() {
   const [deleting, setDeleting] = useState<Purchase | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [payingAll, setPayingAll] = useState<Purchase | null>(null);
+  const [payAllError, setPayAllError] = useState<string | null>(null);
 
   const total = lines.reduce((sum, l) => sum + lineTotal(l), 0);
   const firstDueText = firstDue ?? date;
@@ -158,20 +160,24 @@ export default function PurchasesScreen() {
     }
   };
 
-  const markPaid = async (p: Purchase) => {
+  // Pays every open installment (the API keeps the date of the ones already paid); `fail` shows the error in the list or the dialog
+  const pay = async (p: Purchase, fail: (message: string) => void) => {
     setBusyId(p.id);
     setNotice(null);
     setError(null);
+    setPayAllError(null);
     try {
       await api.put(`/api/purchases/${p.id}`, { payment_status: 'paid' });
+      setPayingAll(null);
       setNotice(`Compra ${purchaseLabel(p)} marcada como paga.`);
       await list.refresh();
     } catch (e) {
-      setError(errorMessage(e, 'Não foi possível atualizar a compra.'));
+      fail(errorMessage(e, 'Não foi possível atualizar a compra.'));
     } finally {
       setBusyId(null);
     }
   };
+  const openInstallments = (p: Purchase) => (p.installments_count ?? 1) - (p.paid_installments ?? 0);
 
   const confirmDelete = async () => {
     if (!deleting) return;
@@ -242,8 +248,12 @@ export default function PurchasesScreen() {
         actions={(p) => (
           <>
             <Button label="Detalhes" variant="ghost" small onPress={() => setDetail(p)} />
-            {p.payment_status !== 'paid' && p.payment_status !== 'cancelled' && (p.installments_count ?? 1) <= 1 ? (
-              <Button label="Pagar" variant="ghost" small disabled={busyId === p.id} onPress={() => markPaid(p)} />
+            {p.payment_status !== 'paid' && p.payment_status !== 'cancelled' ? (
+              (p.installments_count ?? 1) <= 1 ? (
+                <Button label="Pagar" variant="ghost" small disabled={busyId === p.id} onPress={() => pay(p, setError)} />
+              ) : (
+                <Button label="Pagar tudo" variant="ghost" small disabled={busyId === p.id} onPress={() => { setPayAllError(null); setPayingAll(p); }} />
+              )
             ) : null}
             {canDelete ? <Button label="Excluir" variant="ghost" small onPress={() => { setDeleteError(null); setDeleting(p); }} /> : null}
           </>
@@ -345,6 +355,24 @@ export default function PurchasesScreen() {
         error={deleteError}
         onConfirm={confirmDelete}
         onCancel={() => setDeleting(null)}
+      />
+
+      <ConfirmDialog
+        visible={payingAll !== null}
+        title="Pagar todas as parcelas?"
+        message={
+          payingAll
+            ? openInstallments(payingAll) === 1
+              ? `A parcela em aberto desta compra (${formatBRL(payingAll.total_amount - (payingAll.paid_amount ?? 0))}) fica marcada como paga hoje.`
+              : `As ${openInstallments(payingAll)} parcelas em aberto desta compra (${formatBRL(payingAll.total_amount - (payingAll.paid_amount ?? 0))}) ficam marcadas como pagas hoje.`
+            : ''
+        }
+        confirmLabel="Pagar tudo"
+        confirmVariant="primary"
+        loading={payingAll !== null && busyId === payingAll.id}
+        error={payAllError}
+        onConfirm={() => payingAll && pay(payingAll, setPayAllError)}
+        onCancel={() => setPayingAll(null)}
       />
     </Page>
   );
