@@ -7,7 +7,7 @@ import { formatBRL, formatDateTime, fullName, recordLabel as saleLabel } from '@
 import { useSearchList } from '@/lib/useInfiniteList';
 import { colors, font, space } from '@/lib/theme';
 import {
-  DELIVERY_LABEL, Integration, PAYMENT_LABEL, PAYMENT_STATUS_LABEL, PAYMENT_STATUS_TONE, Sale, SaleStatus, STATUS_LABEL, STATUS_TONE,
+  DELIVERY_LABEL, Integration, PAYMENT_LABEL, PAYMENT_STATUS_LABEL, PAYMENT_STATUS_TONE, Sale, salePaymentLabel, SaleStatus, STATUS_LABEL, STATUS_TONE,
 } from '@/lib/types';
 import { AIQFOME_IMPORT } from '@/components/AiqfomeImport';
 import { AiqfomeCustomerDialog, AiqfomeEditDialog, AiqfomeItemsDialog } from '@/components/AiqfomeOrderDialogs';
@@ -182,7 +182,7 @@ export default function SalesScreen() {
             render: (s: Sale) => (
               <>
                 <Badge label={PAYMENT_STATUS_LABEL[s.payment_status]} tone={PAYMENT_STATUS_TONE[s.payment_status]} />
-                <Secondary>{(fromAiqfome(s) && s.integration?.origin_data?.payment_label) || PAYMENT_LABEL[s.payment_method]}</Secondary>
+                <Secondary>{(fromAiqfome(s) && s.integration?.origin_data?.payment_label) || salePaymentLabel(s)}</Secondary>
               </>
             ),
           },
@@ -240,6 +240,7 @@ export default function SalesScreen() {
             {Number(detail.delivery_fee) > 0 ? <View style={styles.itemRow}><Text style={styles.muted}>Entrega</Text><Text style={styles.itemName}>{formatBRL(detail.delivery_fee)}</Text></View> : null}
             {detail.discount > 0 ? <View style={styles.itemRow}><Text style={styles.muted}>Desconto</Text><Text style={styles.itemName}>−{formatBRL(detail.discount)}</Text></View> : null}
             <View style={styles.itemRow}><Text style={styles.total}>Total</Text><Text style={styles.total}>{formatBRL(detail.total_amount)}</Text></View>
+            {!fromAiqfome(detail) ? <View style={styles.itemRow}><Text style={styles.muted}>Pagamento</Text><Text style={styles.itemName}>{salePaymentLabel(detail)}</Text></View> : null}
             {fromAiqfome(detail) && detail.integration ? (
               <View style={styles.aiqfome}>
                 <Text style={styles.aiqfomeTitle}>Pedido aiqfome {detail.integration.external_order_number ?? ''}</Text>

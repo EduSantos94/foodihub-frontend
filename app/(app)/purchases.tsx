@@ -3,7 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, errorMessage } from '@/lib/api';
 import { useSearchList } from '@/lib/useInfiniteList';
-import { formatBRL, formatDate, formatNumber, parseDateBR, parseDecimal, recordLabel as purchaseLabel, todayBR } from '@/lib/format';
+import { formatBRL, formatDate, isCents, parseDateBR, parseDecimal, recordLabel as purchaseLabel, todayBR, toInputNumber } from '@/lib/format';
+import { addMonthsKeepingDay, installmentOptions, installmentsSummary, MAX_INSTALLMENTS } from '@/lib/installments';
 import { colors, font, radius, space } from '@/lib/theme';
 import { formatPhone } from '@/lib/masks';
 import {
@@ -14,6 +15,7 @@ import { Badge, Banner, Messages } from '@/components/ui/Feedback';
 import { Plain, Primary, Secondary } from '@/components/ui/Cell';
 import { SelectField, SwitchField, TextField } from '@/components/ui/Inputs';
 import { ConfirmDialog, Dialog } from '@/components/ui/Modal';
+import { PurchaseDetailDialog } from '@/components/PurchaseDetailDialog';
 import { Page } from '@/components/ui/Page';
 import { SearchTable } from '@/components/ui/SearchTable';
 import { SearchPicker } from '@/components/SearchPicker';
@@ -32,6 +34,7 @@ const lineTotal = (l: Line) => {
   return Number.isFinite(q) && Number.isFinite(p) ? q * p : 0;
 };
 const METHOD_OPTIONS = Object.entries(PURCHASE_PAYMENT_LABEL).map(([value, label]) => ({ value, label }));
+const COUNT_OPTIONS = installmentOptions(MAX_INSTALLMENTS);
 
 export default function PurchasesScreen() {
   const { user } = useAuth();
@@ -53,6 +56,10 @@ export default function PurchasesScreen() {
   const [notes, setNotes] = useState('');
   const [paidNow, setPaidNow] = useState(false);
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
+  // installments: the first due date follows the purchase date and the amount follows the items until edited (null)
+  const [count, setCount] = useState('1');
+  const [firstDue, setFirstDue] = useState<string | null>(null);
+  const [payTotal, setPayTotal] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -62,6 +69,17 @@ export default function PurchasesScreen() {
   const [deleteBusy, setDeleteBusy] = useState(false);
 
   const total = lines.reduce((sum, l) => sum + lineTotal(l), 0);
+  const firstDueText = firstDue ?? date;
+  const payTotalText = payTotal ?? toInputNumber(total.toFixed(2));
+  const n = Number(count);
+  const firstDueISO = parseDateBR(firstDueText);
+  const payAmount = parseDecimal(payTotalText);
+  const preview =
+    firstDueISO && Number.isFinite(payAmount) && payAmount >= 0
+      ? n === 1
+        ? `1x de ${formatBRL(payAmount)} · vence em ${formatDate(firstDueISO)}`
+        : `${installmentsSummary(payAmount, n)} · 1ª em ${formatDate(firstDueISO)}, última em ${formatDate(addMonthsKeepingDay(firstDueISO, n - 1))}`
+      : null;
 
   const openForm = () => {
     setSupplier(null);
@@ -72,6 +90,9 @@ export default function PurchasesScreen() {
     setNotes('');
     setPaidNow(false);
     setLines([emptyLine()]);
+    setCount('1');
+    setFirstDue(null);
+    setPayTotal(null);
     setFormError(null);
     setOpen(true);
   };
@@ -83,6 +104,11 @@ export default function PurchasesScreen() {
     if (!supplier) return setFormError('Escolha o fornecedor.');
     const purchaseDate = parseDateBR(date);
     if (!purchaseDate) return setFormError('Data da compra inválida. Use DD/MM/AAAA.');
+
+    if (!firstDueISO) return setFormError('Data da 1ª parcela inválida. Use DD/MM/AAAA.');
+    if (payTotal !== null && (!Number.isFinite(payAmount) || payAmount < 0 || !isCents(payAmount))) {
+      return setFormError('Valor total a pagar inválido: use um valor a partir de zero, com até 2 casas decimais.');
+    }
 
     const items: Record<string, unknown>[] = [];
     for (const [i, l] of lines.entries()) {
@@ -111,16 +137,13 @@ export default function PurchasesScreen() {
         payment_method: method,
         notes: notes.trim() || undefined,
         items,
+        installments: { count: n, first_due_date: firstDueISO, total_amount: payTotal === null ? undefined : payAmount },
       });
       const created = res.data.data ?? res.data;
       let message = `Compra registrada: ${formatBRL(created.total_amount ?? total)}. O estoque dos insumos foi atualizado.`;
       if (paidNow && created.id) {
         try {
-          await api.put(`/api/purchases/${created.id}`, {
-            payment_status: 'paid',
-            paid_amount: created.total_amount,
-            payment_date: purchaseDate,
-          });
+          await api.put(`/api/purchases/${created.id}`, { payment_status: 'paid', payment_date: purchaseDate });
         } catch {
           message += ' Não foi possível marcar como paga; faça isso na lista.';
         }
@@ -140,7 +163,7 @@ export default function PurchasesScreen() {
     setNotice(null);
     setError(null);
     try {
-      await api.put(`/api/purchases/${p.id}`, { payment_status: 'paid', paid_amount: p.total_amount, payment_date: new Date().toISOString().slice(0, 10) });
+      await api.put(`/api/purchases/${p.id}`, { payment_status: 'paid' });
       setNotice(`Compra ${purchaseLabel(p)} marcada como paga.`);
       await list.refresh();
     } catch (e) {
@@ -207,7 +230,8 @@ export default function PurchasesScreen() {
             render: (p: Purchase) => (
               <>
                 <Badge label={PURCHASE_PAYMENT_STATUS_LABEL[p.payment_status]} tone={PURCHASE_PAYMENT_STATUS_TONE[p.payment_status]} />
-                <Secondary>{p.payment_method ? PURCHASE_PAYMENT_LABEL[p.payment_method] : undefined}</Secondary>
+                {p.payment_method ? <Secondary>{PURCHASE_PAYMENT_LABEL[p.payment_method]}</Secondary> : null}
+                {(p.installments_count ?? 1) > 1 ? <Secondary>{`${p.paid_installments ?? 0}/${p.installments_count} parcelas pagas`}</Secondary> : null}
               </>
             ),
           },
@@ -218,7 +242,7 @@ export default function PurchasesScreen() {
         actions={(p) => (
           <>
             <Button label="Detalhes" variant="ghost" small onPress={() => setDetail(p)} />
-            {p.payment_status !== 'paid' && p.payment_status !== 'cancelled' ? (
+            {p.payment_status !== 'paid' && p.payment_status !== 'cancelled' && (p.installments_count ?? 1) <= 1 ? (
               <Button label="Pagar" variant="ghost" small disabled={busyId === p.id} onPress={() => markPaid(p)} />
             ) : null}
             {canDelete ? <Button label="Excluir" variant="ghost" small onPress={() => { setDeleteError(null); setDeleting(p); }} /> : null}
@@ -285,39 +309,33 @@ export default function PurchasesScreen() {
         <Button label="+ Adicionar item" variant="secondary" small onPress={() => setLines((prev) => [...prev, emptyLine()])} style={{ alignSelf: 'flex-start', marginBottom: space.lg }} />
 
         <TextField label="Observações" value={notes} onChangeText={setNotes} multiline />
-        <SwitchField label="Já foi pago" value={paidNow} onChange={setPaidNow} />
         <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>Total</Text>
+          <Text style={styles.totalLabel}>Total dos itens</Text>
           <Text style={styles.totalValue}>{formatBRL(total)}</Text>
         </View>
+
+        <Text style={[styles.section, { marginTop: space.lg }]}>Pagamento parcelado</Text>
+        <SelectField label="Parcelas" value={count} onChange={setCount} options={COUNT_OPTIONS} />
+        <TextField label="Data da 1ª parcela (fechamento)" required value={firstDueText} onChangeText={setFirstDue} mask="date" />
+        <TextField
+          label="Valor total a pagar (R$)"
+          required
+          value={payTotalText}
+          onChangeText={setPayTotal}
+          mask="decimal"
+          placeholder="0,00"
+          help="Igual ao total dos itens, a não ser que haja juros (cartão parcelado)."
+        />
+        {preview ? <Text style={styles.preview}>{preview}</Text> : null}
+        <SwitchField
+          label="Já foi pago"
+          value={paidNow}
+          onChange={setPaidNow}
+          help={paidNow && n > 1 ? 'Todas as parcelas ficam marcadas como pagas.' : undefined}
+        />
       </Dialog>
 
-      <Dialog visible={detail !== null} title={detail ? `Compra ${purchaseLabel(detail)}` : ''} onClose={() => setDetail(null)} footer={<Button label="Fechar" variant="secondary" onPress={() => setDetail(null)} />}>
-        {detail ? (
-          <View>
-            <Text style={styles.muted}>{detail.supplier_name ?? '—'} · {formatDate(detail.purchase_date)}</Text>
-            <View style={{ height: space.md }} />
-            {(detail.items ?? []).map((i) => (
-              <View key={i.id} style={styles.itemRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.itemName}>
-                    {formatNumber(i.quantity)} {i.unit_measure ?? ''} · {i.supply_name ?? 'Insumo'}
-                  </Text>
-                  <Text style={styles.muted}>
-                    {formatBRL(i.unit_price)} cada{i.batch_number ? ` · lote ${i.batch_number}` : ''}{i.expiry_date ? ` · val. ${formatDate(i.expiry_date)}` : ''}
-                  </Text>
-                </View>
-                <Text style={styles.itemName}>{formatBRL(i.total_price)}</Text>
-              </View>
-            ))}
-            <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Total</Text>
-              <Text style={styles.totalValue}>{formatBRL(detail.total_amount)}</Text>
-            </View>
-            {detail.notes ? <Text style={[styles.muted, { marginTop: space.md }]}>Obs.: {detail.notes}</Text> : null}
-          </View>
-        ) : null}
-      </Dialog>
+      {detail ? <PurchaseDetailDialog purchaseId={detail.id} initial={detail} onClose={() => setDetail(null)} onChanged={list.refresh} /> : null}
 
       <ConfirmDialog
         visible={deleting !== null}
@@ -336,9 +354,8 @@ const styles = StyleSheet.create({
   section: { fontSize: font.lg, fontWeight: '700', color: colors.ink, marginBottom: space.sm },
   lineBox: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: space.md, marginBottom: space.md },
   lineFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  itemRow: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
-  itemName: { fontSize: font.md, color: colors.ink, fontWeight: '600' },
   muted: { fontSize: font.sm, color: colors.muted },
+  preview: { fontSize: font.md, fontWeight: '600', color: colors.ink, marginBottom: space.md },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: space.md },
   totalLabel: { fontSize: font.lg, fontWeight: '700', color: colors.ink },
   totalValue: { fontSize: font.xl, fontWeight: '800', color: colors.ink },

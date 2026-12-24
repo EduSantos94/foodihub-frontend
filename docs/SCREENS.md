@@ -86,6 +86,13 @@ celular, com "Voltar para minha loja" (`exitStore()`). A ação some na linha da
 
 **Histórico de acessos** (`app/(app)/access-history.tsx`, só admin da plataforma): `SearchTable` sobre `GET /api/admin/audit-logs`, com filtro de loja (`SelectField`, aceita `?store_id=` vindo do link “Ver histórico” da tela Lojas) e busca. Colunas Quando, Quem, Loja e O que (selo da ação, tela alterada e “método + caminho”).
 
+**Parcelas e contas a pagar.** A regra das parcelas (centavos que sobram na 1ª, vencimento mês a mês mantendo o dia,
+31/01 → 28/02) está em `lib/installments.ts`, espelho do `services/installments.ts` do backend; a prévia da "Nova
+compra" ("12x de R$ 100,00 · 1ª em …, última em …") e as "Parcelas" do PDV no crédito (1x a 12x) usam ela. Os
+detalhes de uma compra são o `components/PurchaseDetailDialog.tsx` (itens e parcelas com "Marcar como paga" /
+"Desfazer"), aberto em Compras e em `app/(app)/payables.tsx` ("Contas a pagar", admin/gerente): cartão de atrasadas,
+os 12 meses em `StatCard` (`selected` marca o mês escolhido) e a `DataTable` das parcelas do mês, de `GET /api/payables`.
+
 ## O que o backend precisa
 
 O endpoint da lista aceita `?search=` com o helper `applySearch` (`../backend/src/utils/search.ts`): cada palavra

@@ -55,7 +55,10 @@ Docker image has to be rebuilt to change it. The `VITE_FOODIHUB_API_URL` in `doc
   estimated profit of a chosen period from `GET /api/reports/profit`, by month and by product, before and after the
   fixed costs of `fixed-costs`), `dashboard`, `integrations`,
   `receivables` ("Recebíveis": aiqfome weekly payouts and card machine receivables, with the payout dialog; the card
-  machine delay and fee are set in `store`),
+  machine delay and fee are set in `store`; a credit sale in N installments lands as N monthly entries),
+  `payables` ("Contas a pagar": purchase installments by month and the overdue ones, `GET /api/payables`; a purchase
+  can be split in up to 24 installments at "Nova compra", the PDV credit card in up to 12; the split rule is mirrored
+  in `lib/installments.ts`, and `components/PurchaseDetailDialog.tsx` pays or reopens each installment),
   and the `IntegrationWebhooksDialog`, `ProductSizesDialog`, `ProductRecipeDialog` ("ficha técnica": cost and suggested
   price, math in `lib/pricing.ts`, and the cost of each size: recipe cost × the size's `recipe_factor`), `ProductionDialog`
   ("Registrar produção": units made go into the product stock and, with a recipe, take the supplies × size factor out
